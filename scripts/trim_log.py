@@ -1,0 +1,296 @@
+#!/usr/bin/env python3
+"""Noise-reducing log trimmer for compiler, build, test, and runtime logs.
+
+Standard library only. Reads stdin or --file, strips ANSI escapes, collapses
+repetitive progress/build noise, preserves errors with +/-3 lines of context,
+head/tail/summary lines, and enforces a strict --max-lines cap.
+"""
+
+from __future__ import annotations
+
+import argparse
+import re
+import sys
+from pathlib import Path
+from typing import List, Optional, Set, Tuple
+
+ANSI_RE = re.compile(
+    r"\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07\x1b]*(?:\x07|\x1b\\)|[@-Z\\-_])"
+)
+
+CRITICAL_RE = re.compile(
+    r"\b(?:error|errors|fail|failed|failure|failures|exception|traceback|fatal|undefined|panic|assert|assertion|unresolved|segfault)\b|(?:Error|Exception)\b",
+    re.IGNORECASE,
+)
+
+BENIGN_CRITICAL_RE = re.compile(
+    r"(?:"
+    r"\b(?:0|no|zero|without)\s+(?:errors?|failures?|failed)\b"
+    r"|\b(?:errors?|failures?|failed)\s*[:=]\s*0\b"
+    r"|^\s*(?:Compiling|Building|Linking|Scanning|Generating|Copying|Checking)\s+\S+(?:\s+\S+){0,3}\s*$"
+    r")",
+    re.IGNORECASE,
+)
+
+REAL_ERROR_RE = re.compile(
+    r"(?:\b(?:fatal|traceback|undefined|panic|unresolved|segfault)\b"
+    r"|\b(?:error|fail|failed|exception)\s*[:(!]"
+    r"|\b[1-9]\d*\s+(?:errors?|failures?|failed)\b)",
+    re.IGNORECASE,
+)
+
+SUMMARY_RE = re.compile(
+    r"\bexit(?:ed)?\s+(?:code|status|with)\b"
+    r"|\breturncode\b"
+    r"|\bpassed\b"
+    r"|\bsucceeded\b"
+    r"|\bfinished\b"
+    r"|\bsummary\b"
+    r"|\btotal\s*:"
+    r"|\bran\s+\d+\s+test\w*\b"
+    r"|\bbuild\s+(?:succeeded|complete|finished)\b"
+    r"|\bwarnings?\s+generated\b"
+    r"|^\s*ok\b",
+    re.IGNORECASE,
+)
+
+PROGRESS_NOISE_RE = re.compile(
+    r"(?:"
+    r"^\s*\[\s*\d+(?:\.\d+)?%\s*\]"  # [ 42%]
+    r"|^\s*\[\s*\d+\s*/\s*\d+\s*\]"  # [12/100]
+    r"|^\s*\d{1,3}(?:\.\d+)?%\s*(?:\||\[|#|=|-|━|█|▓|▒|░)"  # 42% [####]
+    r"|(?:[█▓▒░━#]{6,})"  # progress bar blocks
+    r"|\b\d+(?:\.\d+)?\s*(?:B|KB|KiB|MB|MiB|GB|GiB)/s\b"  # transfer rates
+    r"|\bETA\s*:?\s*\d+[:\dsmh]+"  # ETA 00:12
+    r"|^\s*(?:Downloading|Unpacking|Extracting|Fetching|Installing|Compiling|Building|Linking)\s+.*\b\d{1,3}%\b"
+    r")",
+    re.IGNORECASE,
+)
+
+HEAD_KEEP = 10
+TAIL_KEEP = 25
+CONTEXT_RADIUS = 3
+
+
+def configure_stdio() -> None:
+    if hasattr(sys.stdout, "reconfigure"):
+        try:
+            sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+        except Exception:
+            pass
+    if hasattr(sys.stdin, "reconfigure"):
+        try:
+            sys.stdin.reconfigure(encoding="utf-8", errors="replace")
+        except Exception:
+            pass
+
+
+def is_critical_line(line: str) -> bool:
+    if not CRITICAL_RE.search(line):
+        return False
+    if BENIGN_CRITICAL_RE.search(line) and not REAL_ERROR_RE.search(line):
+        return False
+    return True
+
+
+def clean_line(raw: str) -> str:
+    # Handle carriage-return progress overwrites by keeping the last segment
+    if "\r" in raw:
+        parts = [p for p in raw.split("\r") if p]
+        raw = parts[-1] if parts else ""
+    cleaned = ANSI_RE.sub("", raw)
+    return cleaned.rstrip()
+
+
+def preprocess_lines(raw_lines: List[str]) -> Tuple[List[str], int]:
+    """Strip ANSI, collapse progress bursts & consecutive duplicates.
+
+    Returns (processed_lines, collapsed_count).
+    """
+    processed: List[str] = []
+    collapsed_count = 0
+    progress_burst = 0
+    prev_line: Optional[str] = None
+    repeat_count = 0
+
+    def flush_repeats() -> None:
+        nonlocal repeat_count, collapsed_count
+        if repeat_count > 0 and processed:
+            processed[-1] = f"{processed[-1]}  (repeated {repeat_count + 1}x)"
+            collapsed_count += repeat_count
+            repeat_count = 0
+
+    def flush_progress() -> None:
+        nonlocal progress_burst, collapsed_count
+        if progress_burst > 0:
+            collapsed_count += progress_burst
+            progress_burst = 0
+
+    for raw in raw_lines:
+        line = clean_line(raw)
+        is_critical = is_critical_line(line)
+        is_summary = bool(SUMMARY_RE.search(line))
+
+        if not is_critical and not is_summary and PROGRESS_NOISE_RE.search(line):
+            flush_repeats()
+            progress_burst += 1
+            prev_line = None
+            continue
+
+        flush_progress()
+
+        if prev_line is not None and line == prev_line and line != "":
+            repeat_count += 1
+            continue
+
+        flush_repeats()
+        processed.append(line)
+        prev_line = line
+
+    flush_repeats()
+    flush_progress()
+    return processed, collapsed_count
+
+
+def select_indices(lines: List[str], max_lines: int) -> Tuple[List[int], Set[int]]:
+    """Select line indices to keep, respecting priority and max_lines."""
+    n = len(lines)
+    if n == 0:
+        return [], set()
+
+    critical_indices: Set[int] = set()
+    summary_indices: Set[int] = set()
+    head_indices: Set[int] = set(range(min(HEAD_KEEP, n)))
+    tail_indices: Set[int] = set(range(max(0, n - TAIL_KEEP), n))
+
+    for i, line in enumerate(lines):
+        if is_critical_line(line):
+            lo = max(0, i - CONTEXT_RADIUS)
+            hi = min(n, i + CONTEXT_RADIUS + 1)
+            critical_indices.update(range(lo, hi))
+        elif SUMMARY_RE.search(line):
+            summary_indices.add(i)
+
+    # Priority order when enforcing hard cap:
+    # 1) critical (+/-3 context), 2) summary, 3) tail, 4) head
+    kept: Set[int] = set()
+    budget = max(1, max_lines)
+
+    for group in (critical_indices, summary_indices, tail_indices, head_indices):
+        if len(kept) >= budget:
+            break
+        remaining = budget - len(kept)
+        candidates = sorted(group - kept)
+        if len(candidates) <= remaining:
+            kept.update(candidates)
+        else:
+            if group is head_indices:
+                kept.update(candidates[:remaining])
+            else:
+                kept.update(candidates[-remaining:])
+
+    return sorted(kept), critical_indices
+
+
+def render_output(
+    lines: List[str],
+    kept_indices: List[int],
+    critical_indices: Set[int],
+    collapsed_count: int,
+    max_lines: int,
+) -> List[str]:
+    """Render selected lines with gap markers while strictly capping output to max_lines."""
+    if not kept_indices:
+        return []
+
+    total_omitted = collapsed_count + (len(lines) - len(kept_indices))
+    reserve_footer = 1 if total_omitted > 0 else 0
+
+    def build(indices: List[int]) -> List[str]:
+        out: List[str] = []
+        prev: Optional[int] = None
+        for idx in indices:
+            if prev is not None and idx > prev + 1:
+                gap = idx - prev - 1
+                out.append(f"... [{gap} lines omitted] ...")
+            out.append(lines[idx])
+            prev = idx
+        return out
+
+    indices = list(kept_indices)
+    rendered = build(indices)
+    limit = max(1, max_lines - reserve_footer)
+
+    while len(rendered) > limit and len(indices) > 1:
+        # Drop non-critical filler lines before touching any critical (+/-3 context) lines
+        drop_pos = 0
+        for pos, idx in enumerate(indices):
+            if idx not in critical_indices and not SUMMARY_RE.search(lines[idx]):
+                drop_pos = pos
+                break
+        indices.pop(drop_pos)
+        rendered = build(indices)
+
+    if len(rendered) > limit:
+        rendered = rendered[-limit:]
+
+    final_omitted = collapsed_count + (len(lines) - len(indices))
+    if final_omitted > 0:
+        rendered.append(
+            f"[trim_log] {final_omitted} noisy/non-critical lines omitted (cap={max_lines})."
+        )
+    return rendered[:max_lines]
+
+
+def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(
+        description="Strip ANSI noise and trim verbose logs while preserving errors and summaries."
+    )
+    parser.add_argument(
+        "--file",
+        help="Path to a log file to trim (reads stdin if omitted).",
+    )
+    parser.add_argument(
+        "--max-lines",
+        type=int,
+        default=120,
+        help="Hard cap on output lines (default: 120).",
+    )
+    return parser.parse_args(argv)
+
+
+def main(argv: Optional[List[str]] = None) -> int:
+    configure_stdio()
+    args = parse_args(argv)
+    max_lines = max(5, args.max_lines)
+
+    if args.file:
+        path = Path(args.file)
+        if not path.exists() or not path.is_file():
+            print(f"Error: file not found: {path}", file=sys.stderr)
+            return 1
+        try:
+            raw_text = path.read_text(encoding="utf-8", errors="replace")
+        except OSError as exc:
+            print(f"Error reading file: {exc}", file=sys.stderr)
+            return 1
+    else:
+        raw_text = sys.stdin.read()
+
+    raw_lines = raw_text.splitlines()
+    if not raw_lines:
+        return 0
+
+    processed, collapsed_count = preprocess_lines(raw_lines)
+    kept_indices, critical_indices = select_indices(processed, max_lines)
+    output = render_output(
+        processed, kept_indices, critical_indices, collapsed_count, max_lines
+    )
+
+    if output:
+        print("\n".join(output))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

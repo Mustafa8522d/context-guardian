@@ -1,0 +1,49 @@
+---
+name: context-guardian
+description: Universal token, quota, and context-quality optimizer for all models and project types (games, web/mobile apps, embedded/hardware, scripts, docs). Activates on multi-step engineering, debugging, architecture, or content tasks to prevent context bloat without losing accuracy or code quality.
+---
+
+# Context Guardian Protocol
+
+Note: `<skill_dir>` refers to the directory containing this `SKILL.md`.
+
+Maximize answer accuracy while minimizing input token growth across every model and workspace. **Never trade correctness for brevity.**
+
+## 1. Zero-Token Recon First
+- At the start of a fresh session or unfamiliar task, run `python "<skill_dir>/scripts/repo_map.py" --symbols` before manually listing directories or opening files.
+- Never open lockfiles, minified bundles, build artifacts, binaries, or engine intermediate folders (`node_modules`, `Intermediate`, `Saved`, `Library`, `.pio`, `dist`, `build`, `.venv`).
+
+## 2. Surgical Reading (Zero Quality Loss)
+- Search by symbol or keyword (`grep` / code search) first, then read only the targeted line range.
+- **Quality Invariant:** Before editing any function, class, or config block, always read the complete enclosing unit (plus relevant type definitions/interfaces) so edits remain 100% accurate. Never guess signatures or file contents.
+- Never re-read an unchanged file already present in the current conversation.
+- When editing large files, apply targeted diffs/patches instead of rewriting entire files unless explicitly required.
+
+## 3. Noise-Free Terminal & Build Logs
+- Never dump raw verbose compiler, game engine, test runner, or serial logs directly into context.
+- Pipe noisy command output through `<command> 2>&1 | python "<skill_dir>/scripts/trim_log.py"` (or save to a temp log and pass `--file`) so only errors, stack traces, and summaries enter context.
+
+## 4. Persistent Delta Memory (`.ai/STATE.md`)
+- For ongoing multi-session projects, maintain `.ai/STATE.md` (strictly under 80 lines) containing:
+  1. Architecture & stack overview (3–5 bullets).
+  2. Settled technical decisions & constraints (never log failed trials).
+  3. Active files and their 1-line roles.
+  4. Current status and next milestone.
+- Update `.ai/STATE.md` incrementally after major milestones—not on trivial tweaks. Read it first when resuming work.
+
+## 5. Smart Handoff Before Context Rot
+Proactively trigger a clean handoff when ANY of the following occurs:
+- A distinct milestone finishes.
+- The user switches domains inside the same chat (e.g., firmware → dashboard, C++/gameplay → UI/assets, code → report).
+- The session grows heavy (12+ turns or multiple large file/tool outputs).
+
+**Handoff Procedure:**
+1. Read `<skill_dir>/references/handoff_template.md`.
+2. Write a precise, self-contained `.ai/HANDOFF.md` preserving exact file paths, function names, constraints, and rejected approaches.
+3. Update `.ai/STATE.md` if architecture/status changed.
+4. Tell the user briefly: *"Context is clean to hand off. Open a New Chat and send: `Continue from .ai/HANDOFF.md`."*
+
+## 6. Model-Agnostic Execution Hygiene
+- Batch related inspections or edits into single turns instead of fragmented back-and-forth turns.
+- Keep responses concise and high-signal unless the user asks for deep explanation or full documentation.
+- Skip `.ai/STATE.md` and handoffs for trivial one-shot questions.
