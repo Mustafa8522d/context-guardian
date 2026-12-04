@@ -1,5 +1,9 @@
 # context-guardian
 
+![context-guardian terminal demo](assets/demo.png)
+
+![context-guardian terminal demo](assets/demo.png)
+
 A universal, model-agnostic Agent Skill that prevents context bloat and quota burn across **Claude**, **Gemini**, and other AI coding agents—**without sacrificing code quality or accuracy**.
 
 Works out of the box across every stack: games (Unreal/Unity/Godot), web & mobile apps, embedded/hardware (C/C++/Arduino/PlatformIO), Python/Rust/Go/C#/Dart, and technical docs.
