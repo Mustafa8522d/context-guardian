@@ -1,6 +1,6 @@
 ---
 name: context-guardian
-description: Universal token, quota, and context-quality optimizer for all models and project types (games, web/mobile apps, embedded/hardware, scripts, docs). Activates on multi-step engineering, debugging, architecture, or content tasks to prevent context bloat without losing accuracy or code quality.
+description: Universal token, quota, and context-quality optimizer for all models and project types (games, web/mobile apps, embedded/hardware, scripts, docs). Activates automatically during multi-step coding, debugging, refactoring, architecture, or content sessions—and immediately on explicit `/context-guardian` or `cg` shorthand commands (`cg map`, `cg state`, `cg handoff`, `cg resume`)—to prevent context bloat without losing accuracy or code quality.
 ---
 
 # Context Guardian Protocol
@@ -8,6 +8,13 @@ description: Universal token, quota, and context-quality optimizer for all model
 Note: `<skill_dir>` refers to the directory containing this `SKILL.md`.
 
 Maximize answer accuracy while minimizing input token growth across every model and workspace. **Never trade correctness for brevity.**
+
+## Quick Triggers (Shorthand Commands)
+Execute immediately when invoked—do not ask for confirmation:
+- `cg map` — Run `python "<skill_dir>/scripts/repo_map.py" --path . --symbols` and orient on the repo.
+- `cg state` — Update `.ai/STATE.md` (<80 lines) with current goal, edited files, and decisions.
+- `cg handoff` — Generate `.ai/HANDOFF.md` using `<skill_dir>/references/handoff_template.md` for a clean chat switch.
+- `cg resume` — Read `.ai/HANDOFF.md` (and `.ai/STATE.md` if present) and continue immediately.
 
 ## 1. Zero-Token Recon First
 - At the start of a fresh session or unfamiliar task, run `python "<skill_dir>/scripts/repo_map.py" --symbols` before manually listing directories or opening files.
