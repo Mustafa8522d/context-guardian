@@ -2,7 +2,8 @@
 
 ![context-guardian terminal demo](assets/demo.png)
 
-![context-guardian terminal demo](assets/demo.png)
+
+
 
 A universal, model-agnostic Agent Skill that prevents context bloat and quota burn across **Claude**, **Gemini**, and other AI coding agents—**without sacrificing code quality or accuracy**.
 
