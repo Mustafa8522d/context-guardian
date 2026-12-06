@@ -1,37 +1,78 @@
-<p align="center">
-  <img src="assets/Logo.png" width="180" alt="context-guardian logo" />
+<div align="center">
+
+<h1>
+  <img src="assets/Logo.png" alt="context-guardian logo" width="42" align="center" />&nbsp;context-guardian
+</h1>
+
+<p>
+  <strong>Stop Burning AI Quotas on Whole Files &amp; Noisy Build Logs.</strong><br />
+  A universal, zero-dependency Agent Skill for surgical code recon, exit-code-preserving log trimming, and rot-free sessions.
 </p>
-# context-guardian
 
-A universal, model-agnostic Agent Skill that prevents context bloat and quota burn across **Claude**, **Gemini**, and other AI coding agents—without sacrificing code quality.
+<p>
+  <a href="#-quick-install"><img src="https://img.shields.io/badge/QUICK%20START-1%20LINE-2300ff?style=for-the-badge&labelColor=0b1215" alt="Quick Start: 1 Line" /></a>
+  <a href="https://github.com/Mustafa8522d/context-guardian/releases"><img src="https://img.shields.io/github/v/release/Mustafa8522d/context-guardian?style=for-the-badge&label=RELEASE&color=1D2A30&labelColor=0b1215" alt="GitHub Release" /></a>
+  <a href="#-how-it-works"><img src="https://img.shields.io/badge/SKILL.MD-%3C%2090%20LINES-1D2A30?style=for-the-badge&labelColor=0b1215" alt="SKILL.md under 90 lines" /></a>
+  <a href="https://github.com/Mustafa8522d/context-guardian/actions/workflows/tests.yml"><img src="https://img.shields.io/github/actions/workflow/status/Mustafa8522d/context-guardian/tests.yml?style=for-the-badge&label=TESTS&color=16A34A&labelColor=0b1215" alt="Cross-Platform Tests" /></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/LICENSE-MIT-1D2A30?style=for-the-badge&labelColor=0b1215" alt="MIT License" /></a>
+</p>
 
-![context-guardian terminal demo](assets/demo.png)
+<p>
+  <img src="https://img.shields.io/badge/python-%3E%3D3.8-2300ff?style=flat&labelColor=0b1215" alt="Python 3.8+" />
+  <img src="https://img.shields.io/badge/deps-0%20(stdlib%20only)-16A34A?style=flat&labelColor=0b1215" alt="Zero Dependencies (stdlib only)" />
+  <img src="https://img.shields.io/badge/agents-Claude%20%7C%20Gemini%20%7C%20Any-1D2A30?style=flat&labelColor=0b1215" alt="Agents: Claude, Gemini, Any" />
+  <img src="https://img.shields.io/badge/OS-Windows%20%7C%20macOS%20%7C%20Linux-1D2A30?style=flat&labelColor=0b1215" alt="OS: Windows, macOS, Linux" />
+  <a href="https://github.com/Mustafa8522d/context-guardian/stargazers"><img src="https://img.shields.io/github/stars/Mustafa8522d/context-guardian?style=flat&color=2300ff&labelColor=0b1215" alt="GitHub Stars" /></a>
+  <a href="https://ko-fi.com/mustafa57586"><img src="https://img.shields.io/badge/Support-Ko--fi-FF5E5B?style=flat&logo=ko-fi&logoColor=white&labelColor=0b1215" alt="Support on Ko-fi" /></a>
+</p>
 
-Works across every stack: games (Unreal/Unity/Godot), web & mobile apps, embedded/hardware (C/C++/Arduino/PlatformIO), Python/Rust/Go/C#/Dart, and docs.
+<!-- TODO: add assets/how-it-works.png and uncomment:
+<p>
+  <img src="assets/how-it-works.png" alt="How context-guardian works" width="100%" />
+</p>
+-->
+
+</div>
 
 ---
 
-## Quick Install
+- ⚡ **1-Line Install** — Works across Windows, macOS, and Linux with zero `pip` packages → [Jump to Quick Install](#-quick-install)
+- 🔬 **Surgical Precision (0% Quality Loss)** — Extract exact symbols with `read_symbol.py`, map only active edits with `cg diff`, and trim noisy build output with `trim_log.py` → [See Usage](#-usage)
+- 🤝 **Open Source & Edge-Case Friendly** — Hit a parser quirk or want another language? Open an [Issue](https://github.com/Mustafa8522d/context-guardian/issues) or submit a [Pull Request](https://github.com/Mustafa8522d/context-guardian/pulls)
 
-**macOS / Linux:**
-```bash
-curl -fsSL https://raw.githubusercontent.com/Mustafa8522d/context-guardian/main/install.sh | bash
-```
+---
+
+## 🎯 Why context-guardian?
+
+| Problem in Default AI Workflows | How `context-guardian` Fixes It |
+| :--- | :--- |
+| **Blind repo scanning** opens lockfiles, `node_modules`, and engine caches (`Intermediate`, `Library`, `.pio`, `target`). | `repo_map.py` outputs a compact (~300–800 token) symbol tree while ignoring heavy/generated paths, `.gitignore`, and `.cgignore`—plus `--changed` (`cg diff`) for active edits only. |
+| **Whole-file bloat** reads 800+ lines just to inspect or edit one function—or guesses signatures from fragments. | `read_symbol.py` surgically extracts the **complete** enclosing function, method, class, or struct (with doc-comments/decorators & exact line numbers) so accuracy stays 100%. |
+| **Verbose build & test dumps** flood context with ANSI codes, progress bars, and repeated warnings while pipes hide exit codes. | `trim_log.py -- <cmd>` strips ANSI noise, deduplicates warnings across files, keeps errors with ±3 context lines under a hard `--max-lines` cap, and preserves the real exit code. |
+| **Session context rot** causes long chats to forget architecture decisions or repeat failed approaches across domain switches. | `.ai/STATE.md` (<80 lines) tracks settled decisions, while `cg handoff` writes a structured `.ai/HANDOFF.md` for instant, clean chat resumption via `cg resume`. |
+
+---
+
+## 🚀 Quick Install
 
 **Windows (PowerShell):**
 ```powershell
 irm https://raw.githubusercontent.com/Mustafa8522d/context-guardian/main/install.ps1 | iex
 ```
 
-Auto-detects `~/.claude` and `~/.gemini` (installs to both if neither exists). **Re-run the same command anytime to update.**
+**macOS / Linux:**
+```bash
+curl -fsSL https://raw.githubusercontent.com/Mustafa8522d/context-guardian/main/install.sh | bash
+```
 
+Auto-detects `~/.claude` and `~/.gemini` (installs to both if neither exists). **Re-run the same command anytime to update.**  
 **Requirement:** Python 3.8+ (standard library only — zero `pip` dependencies).
 
 <details>
-<summary>Manual <code>git clone</code> installation</summary>
+<summary>Manual <code>git clone</code> installation (Antigravity / Gemini, Claude Code, or Per-Project)</summary>
 
 ```bash
-# Antigravity (Global)
+# Antigravity / Gemini (Global)
 git clone --depth 1 https://github.com/Mustafa8522d/context-guardian.git ~/.gemini/config/skills/context-guardian
 
 # Claude Code (Global)
@@ -45,36 +86,99 @@ git clone --depth 1 https://github.com/Mustafa8522d/context-guardian.git .agents
 
 ---
 
-## Usage
+## ⚙️ How It Works
+
+```mermaid
+flowchart LR
+    A["1. Recon<br/>repo_map.py --symbols"] --> B["2. Surgical Read<br/>read_symbol.py"]
+    B --> C["3. Noise-Free Run<br/>trim_log.py -- cmd"]
+    C --> D["4. Delta Memory<br/>.ai/STATE.md"]
+    D --> E["5. Clean Handoff<br/>.ai/HANDOFF.md"]
+```
+
+<div align="center">
+  <img src="assets/demo.png" alt="context-guardian terminal demo" width="90%" />
+</div>
+
+---
+
+## 💻 Usage
+
+### In-Chat Shorthand Triggers
 
 | Command | Action |
 | :--- | :--- |
-| `/context-guardian` | Activate the full protocol explicitly (also auto-triggers during multi-step coding/debugging/refactoring). |
-| `cg map` | Map the repo and extract key symbols with line numbers via `repo_map.py`. |
+| `/context-guardian` | Activate the full protocol explicitly (also auto-triggers during multi-step coding, debugging, and refactoring). |
+| `cg map` | Map the repository and extract key symbols with line numbers via `repo_map.py`. |
 | `cg diff` | Map only modified, staged, and untracked `git` files with symbols (`--changed`). |
-| `cg state` | Update `.ai/STATE.md` (<80 lines) with current goal, edited files, and decisions. |
+| `cg state` | Update `.ai/STATE.md` (<80 lines) with active goal, edited files, and settled decisions. |
 | `cg handoff` | Generate `.ai/HANDOFF.md` for a clean chat switch before context rot. |
 | `cg resume` | Read `.ai/HANDOFF.md` (and `.ai/STATE.md` if present) and continue immediately. |
 
-**Standalone CLI:**
+### Standalone CLI
+
 ```bash
+# Full repository + symbol map
 python scripts/repo_map.py --path . --symbols
+
+# Changed/untracked git files only (ideal for large repos & monorepos)
 python scripts/repo_map.py --path . --changed --symbols
+
+# Surgically read one complete class/function/method with exact line numbers
 python scripts/read_symbol.py src/actor.cpp GameActor::Tick
+
+# Run a noisy build/test command, save raw output, and preserve the real exit code
 python scripts/trim_log.py --save-raw .ai/last_run.log -- pytest -vv
 ```
 
 ---
 
-## What's Inside
+## 📦 What's New in v1.1
 
-- `SKILL.md` — Core protocol: zero-token recon, surgical reading invariant, delta memory (`.ai/STATE.md`), smart handoffs (`.ai/HANDOFF.md`), and `cg` shorthand triggers.
-- `scripts/repo_map.py` — Stdlib-only repo & multi-language symbol mapper with `.gitignore`/`.cgignore` support, `--changed` git-diff recon, built-in noise ignores, and compact `git` status/diff.
-- `scripts/read_symbol.py` — Stdlib-only surgical symbol reader (`ast` for Python + brace/indent balancing across C/C++, JS/TS, Rust, Go, C#, Java, Kotlin, Swift, Dart, GDScript) that extracts complete functions/classes with doc-comments and line numbers.
-- `scripts/trim_log.py` — Stdlib-only log trimmer & command wrapper (`-- <cmd>`) that preserves real exit codes, strips ANSI escapes, deduplicates repeated warnings across files, and keeps real errors with ±3 lines of context.
+<!-- TODO: add assets/banner-v1.1.png and uncomment:
+<p align="center">
+  <img src="assets/banner-v1.1.png" alt="context-guardian v1.1 release banner" width="100%" />
+</p>
+-->
+
+- **Surgical Symbol Reader (`scripts/read_symbol.py`)** — Python `ast` + string/comment/paren-aware brace balancing across C/C++ (Allman, destructors, C++14 digit separators), Rust lifetimes, React/TypeScript arrow functions & object return types, C#, Java, Go, Dart, and GDScript.
+- **Git-Diff Recon & Ignore Inheritance (`scripts/repo_map.py`)** — `--changed` (`cg diff`) mode, anchored `.gitignore`/`.cgignore` inheritance across monorepo subdirectories, and Allman + single-line C#/Java support.
+- **Exit-Code-Preserving Wrapper (`scripts/trim_log.py`)** — Direct `-- <command>` execution with `--save-raw`, global warning deduplication across files, and strict `--max-lines` cap.
+
+<details>
+<summary>Supported languages &amp; repository layout</summary>
+
+**Symbol extraction languages:** Python, JavaScript / TypeScript / TSX, C / C++ / H / INO, C# (including Unity), Rust, Go, Java, Kotlin, Swift, Dart, PHP, GDScript, SQL, HLSL / GLSL shaders, and Protobuf (`.proto`).
+
+```text
+context-guardian/
+├── SKILL.md                         # Core protocol (< 90 lines)
+├── scripts/
+│   ├── repo_map.py                  # Stdlib-only repo & symbol mapper (--changed, .gitignore/.cgignore)
+│   ├── read_symbol.py               # Stdlib-only surgical symbol extractor
+│   └── trim_log.py                  # Stdlib-only ANSI/noise log trimmer & command wrapper
+├── references/
+│   └── handoff_template.md          # Structured .ai/HANDOFF.md template
+├── tests/
+│   └── test_context_guardian.py     # Cross-platform stdlib unittest suite
+├── install.sh                       # macOS / Linux one-line installer & updater (LF)
+├── install.ps1                      # Windows PowerShell one-line installer & updater
+├── .github/workflows/tests.yml      # Cross-platform CI matrix (Ubuntu, Windows, macOS)
+└── LICENSE                          # MIT
+```
+
+</details>
 
 ---
 
-## License
+## 🧪 Running Tests
+
+```bash
+python -m unittest discover -s tests -v
+```
+
+---
+
+## 📄 License
 
 MIT — see [LICENSE](LICENSE).
