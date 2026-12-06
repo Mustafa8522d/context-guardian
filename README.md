@@ -1,7 +1,7 @@
 <div align="center">
 
 <h1>
-  <img src="assets/Logo.png" alt="context-guardian logo" width="42" align="center" />&nbsp;context-guardian
+  <img src="assets/Logo.png" alt="context-guardian logo" width="52" align="center" />&nbsp;context-guardian
 </h1>
 
 <p>
