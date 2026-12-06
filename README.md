@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/logo.png" width="180" alt="context-guardian logo" />
+  <img src="assets/Logo.png" width="180" alt="context-guardian logo" />
 </p>
 # context-guardian
 
