@@ -119,6 +119,21 @@ CONTROL_KEYWORDS = {
 
 MAX_FILE_BYTES = 512 * 1024  # Skip huge/minified files for symbol scan
 MAX_SYMBOLS_PER_FILE = 8
+MULTILINE_SIG_EXTS = {
+    ".c",
+    ".h",
+    ".cpp",
+    ".hpp",
+    ".cc",
+    ".cxx",
+    ".hh",
+    ".hxx",
+    ".ino",
+    ".cs",
+    ".java",
+}
+MULTILINE_SKIP_STARTERS = CONTROL_KEYWORDS | {"await", "yield"}
+MULTILINE_CALL_BEFORE_PAREN_RE = re.compile(r"(?:\.|->)\s*[A-Za-z_]\w*\s*\(")
 
 # Language regexes: list of (kind_prefix, compiled_pattern, group_index)
 LANG_PATTERNS: Dict[str, List[Tuple[str, Pattern[str], int]]] = {
@@ -372,8 +387,66 @@ def is_ignored_file(name: str) -> bool:
     return ext in IGNORED_EXTS
 
 
+def _try_join_multiline_sig(
+    file_lines: List[str], start_idx: int
+) -> Optional[Tuple[str, int]]:
+    """Join up to 3 continuation lines for a wrapped C/C++/C#/Java signature.
+
+    Returns (normalized_line, end_idx) if a balanced ')' is found and the line
+    does not look like a comment, control statement, or function call.
+    """
+    first = file_lines[start_idx]
+    stripped = first.lstrip()
+    if not stripped or stripped.startswith(("//", "/*", "*", "#")):
+        return None
+    if "(" not in stripped or first.count("(") <= first.count(")"):
+        return None
+    tok = re.match(r"([A-Za-z_]\w*)", stripped)
+    if tok and tok.group(1) in MULTILINE_SKIP_STARTERS:
+        return None
+    before_paren = stripped.split("(", 1)[0]
+    if "=" in before_paren and "operator" not in before_paren:
+        return None
+    if MULTILINE_CALL_BEFORE_PAREN_RE.search(stripped):
+        return None
+
+    parts = [stripped]
+    open_count = first.count("(")
+    close_count = first.count(")")
+    end_idx = start_idx
+
+    for offset in range(1, 4):
+        nxt_idx = start_idx + offset
+        if nxt_idx >= len(file_lines):
+            break
+        nxt_raw = file_lines[nxt_idx]
+        if len(nxt_raw) > 300:
+            return None
+        nxt_s = nxt_raw.strip()
+        if not nxt_s or nxt_s.startswith("//"):
+            return None
+        parts.append(nxt_s)
+        open_count += nxt_s.count("(")
+        close_count += nxt_s.count(")")
+        end_idx = nxt_idx
+        if close_count >= open_count:
+            break
+
+    if close_count < open_count:
+        return None
+
+    joined = re.sub(r"\s+", " ", " ".join(parts)).strip()
+    if len(joined) > 600:
+        return None
+    # Reject bare multi-line calls or statements ending in ';' (unless C# '=> expr;')
+    if joined.endswith(";") and "=>" not in joined:
+        return None
+    return joined, end_idx
+
+
 def extract_symbols(path: Path, limit: int = MAX_SYMBOLS_PER_FILE) -> List[str]:
-    lang = EXT_TO_LANG.get(path.suffix.lower())
+    suffix = path.suffix.lower()
+    lang = EXT_TO_LANG.get(suffix)
     if not lang:
         return []
     try:
@@ -386,38 +459,74 @@ def extract_symbols(path: Path, limit: int = MAX_SYMBOLS_PER_FILE) -> List[str]:
     patterns = LANG_PATTERNS[lang]
     symbols: List[str] = []
     seen = set()
+    seen_classes: Set[str] = set()
+    allow_multiline = suffix in MULTILINE_SIG_EXTS
 
     file_lines = text.splitlines()
-    for idx, line in enumerate(file_lines):
+    n = len(file_lines)
+    idx = 0
+    while idx < n:
+        line = file_lines[idx]
         lineno = idx + 1
         if len(line) > 300:
+            idx += 1
             continue
+
+        candidate_line = line
+        end_idx = idx
+        is_multiline = False
+        if allow_multiline:
+            joined_res = _try_join_multiline_sig(file_lines, idx)
+            if joined_res is not None:
+                candidate_line, end_idx = joined_res
+                is_multiline = end_idx > idx
+
+        matched_multiline = False
         for kind, pattern, grp in patterns:
-            m = pattern.match(line)
+            m = pattern.match(candidate_line)
             if not m:
                 continue
             if lang in ("cpp", "cs", "java") and kind == "fn" and not m.group(2):
-                # Allman-style: require next non-empty line to begin with '{' or '=>'
-                next_nonempty = ""
-                for nxt in file_lines[idx + 1 : idx + 4]:
+                # Allman-style: require next non-empty line after signature to begin with '{' or '=>'
+                # (skipping optional C# `where ...` or C++ initializer `:` lines)
+                found_body = False
+                for nxt in file_lines[end_idx + 1 : end_idx + 5]:
                     s = nxt.strip()
-                    if s:
-                        next_nonempty = s
+                    if not s:
+                        continue
+                    if s.startswith(("{", "=>")):
+                        found_body = True
                         break
-                if not next_nonempty.startswith(("{", "=>")):
+                    if s.startswith(("where ", ":")):
+                        continue
+                    break
+                if not found_body:
                     continue
             name = m.group(grp)
             base_name = name.split("::")[-1].lstrip("~")
             if base_name in CONTROL_KEYWORDS:
                 continue
+            if is_multiline and kind == "fn" and lang == "cpp":
+                # Filter out multi-line bare function calls lacking a return type / scope / class ctor
+                prefix_before_name = candidate_line[: m.start(grp)].strip()
+                if not prefix_before_name and "::" not in name and not name.startswith("~") and base_name not in seen_classes:
+                    continue
+            if kind == "cls":
+                seen_classes.add(base_name)
             key = (kind, name)
             if key in seen:
-                continue
+                if is_multiline:
+                    matched_multiline = True
+                break
             seen.add(key)
             symbols.append(f"{kind} {name}:{lineno}")
+            if is_multiline:
+                matched_multiline = True
             break
+
         if len(symbols) >= limit:
             break
+        idx = (end_idx + 1) if matched_multiline else (idx + 1)
     return symbols
 
 

@@ -24,7 +24,7 @@ Execute immediately when invoked—do not ask for confirmation:
 ## 2. Surgical Reading (Zero Quality Loss)
 - Search by symbol or keyword (`grep` / code search) first, or extract a complete function/class directly via `python "<skill_dir>/scripts/read_symbol.py" <file> <Symbol>`, then read only targeted line ranges.
 - **Quality Invariant:** Before editing any function, class, or config block, always read the complete enclosing unit (plus relevant type definitions/interfaces) so edits remain 100% accurate. Never guess signatures or file contents.
-- Never re-read an unchanged file already present in the current conversation.
+- Skip re-reading an unchanged file only if it is still verbatim in recent context; re-read the target symbol via read_symbol.py if compacted or uncertain.
 - When editing large files, apply targeted diffs/patches instead of rewriting entire files unless explicitly required.
 
 ## 3. Noise-Free Terminal & Build Logs

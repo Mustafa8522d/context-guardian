@@ -224,6 +224,77 @@ class TestRepoMap(unittest.TestCase):
             self.assertNotIn("generated", tree_joined)
             self.assertNotIn("scratch", tree_joined)
 
+    def test_multiline_signatures_cpp_csharp_java_and_call_rejection(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            cpp_file = root / "combat.cpp"
+            cpp_file.write_text(
+                "// Leading comment\n"
+                "void GameActor::ApplyDamage(\n"
+                "    float amount,\n"
+                "    const DamageInfo& info\n"
+                ") const override\n"
+                "{\n"
+                "    log_error(\n"
+                "        amount,\n"
+                "        info.source\n"
+                "    );\n"
+                "    logger.info(\n"
+                "        amount,\n"
+                "        info.kind\n"
+                "    );\n"
+                "}\n",
+                encoding="utf-8",
+            )
+            self.assertEqual(
+                repo_map.extract_symbols(cpp_file),
+                ["fn GameActor::ApplyDamage:2"],
+            )
+
+            cs_file = root / "OrderProcessor.cs"
+            cs_file.write_text(
+                "public class OrderProcessor\n"
+                "{\n"
+                "    public async Task<bool> ProcessOrderAsync(\n"
+                "        string orderId,\n"
+                "        CancellationToken ct\n"
+                "    )\n"
+                "    {\n"
+                "        logger.LogError(\n"
+                "            orderId,\n"
+                "            ct\n"
+                "        );\n"
+                "        return true;\n"
+                "    }\n"
+                "}\n",
+                encoding="utf-8",
+            )
+            self.assertEqual(
+                repo_map.extract_symbols(cs_file),
+                ["cls OrderProcessor:1", "fn ProcessOrderAsync:3"],
+            )
+
+            java_file = root / "UserRepository.java"
+            java_file.write_text(
+                "public class UserRepository {\n"
+                "    public List<User> findUsers(\n"
+                "        String orgId,\n"
+                "        int limit\n"
+                "    ) throws IOException {\n"
+                "        log_error(\n"
+                "            orgId,\n"
+                "            limit\n"
+                "        );\n"
+                "        return List.of();\n"
+                "    }\n"
+                "}\n",
+                encoding="utf-8",
+            )
+            self.assertEqual(
+                repo_map.extract_symbols(java_file),
+                ["cls UserRepository:1", "fn findUsers:2"],
+            )
+
 
 class TestTrimLog(unittest.TestCase):
     def test_critical_and_summary_classification(self) -> None:
@@ -279,6 +350,93 @@ class TestTrimLog(unittest.TestCase):
             self.assertTrue(any("(cap=8)" in ln for ln in out_lines))
             self.assertIn("command exited with code 42", out_lines[-1])
             self.assertTrue(raw_log.is_file())
+
+    def test_python_traceback_kept_intact(self) -> None:
+        head = [f"startup log {i}" for i in range(1, 20)]
+        trace = [
+            "Traceback (most recent call last):",
+            '  File "app.py", line 40, in main',
+            "    run_pipeline()",
+            '  File "pipeline.py", line 18, in run_pipeline',
+            "    step_one()",
+            '  File "steps.py", line 9, in step_one',
+            "    parse_payload(raw)",
+            '  File "parser.py", line 22, in parse_payload',
+            "    return int(raw)",
+            "           ^^^^^^^^",
+            "ValueError: invalid literal for int() with base 10: 'abc'",
+            "    extra detail about payload",
+        ]
+        tail = [f"cleanup log {i}" for i in range(1, 35)]
+        raw = head + trace + tail
+
+        processed, collapsed = trim_log.preprocess_lines(raw)
+        grouped, trace_omitted, trace_indices = trim_log.group_trace_blocks(processed)
+        self.assertEqual(trace_omitted, 0)
+        kept, crit = trim_log.select_indices(grouped, max_lines=120, trace_indices=trace_indices)
+        out = trim_log.render_output(grouped, kept, crit, collapsed + trace_omitted, max_lines=120)
+        joined = "\n".join(out)
+        # Every single line of the 12-line traceback (including middle frames) must survive
+        for ln in trace:
+            self.assertIn(ln, joined)
+
+    def test_deep_java_stack_trace_capped_preserving_entry_and_root_cause(self) -> None:
+        head = [f"boot {i}" for i in range(1, 15)]
+        java_trace = ["java.lang.RuntimeException: Request failed"] + [
+            f"\tat com.example.Service.frame{i}(Service.java:{100 + i})"
+            for i in range(1, 46)
+        ] + [
+            "Caused by: java.sql.SQLException: Connection refused",
+            "\tat com.example.DbPool.connect(DbPool.java:55)",
+            "\tat com.example.DbPool.borrow(DbPool.java:32)",
+            "\t... 43 more",
+        ]
+        tail = [f"shutdown {i}" for i in range(1, 30)]
+        raw = head + java_trace + tail
+
+        processed, collapsed = trim_log.preprocess_lines(raw)
+        grouped, trace_omitted, trace_indices = trim_log.group_trace_blocks(processed)
+        # 50 total lines in trace -> keep first 10 + 1 marker + last 15 => 25 omitted
+        self.assertEqual(trace_omitted, len(java_trace) - 25)
+        self.assertEqual(len(trace_indices), 26)
+
+        kept, crit = trim_log.select_indices(grouped, max_lines=120, trace_indices=trace_indices)
+        out = trim_log.render_output(grouped, kept, crit, collapsed + trace_omitted, max_lines=120)
+        joined = "\n".join(out)
+        self.assertIn("java.lang.RuntimeException: Request failed", joined)
+        self.assertIn("Service.frame9(Service.java:109)", joined)
+        self.assertNotIn("Service.frame20(Service.java:120)", joined)
+        self.assertIn("[... 25 stack/error lines omitted; see --save-raw log ...]", joined)
+        self.assertIn("Caused by: java.sql.SQLException: Connection refused", joined)
+        self.assertIn("DbPool.connect(DbPool.java:55)", joined)
+
+    def test_multiline_rust_compiler_diagnostic_span_preserved(self) -> None:
+        head = [f"Compiling crate_{i} v0.1.0" for i in range(1, 15)]
+        rust_diag = [
+            "error[E0308]: mismatched types",
+            "  --> src/main.rs:14:20",
+            "   |",
+            "14 |     let count: i32 = fetch_name();",
+            "   |                ---   ^^^^^^^^^^^^ expected `i32`, found `String`",
+            "   |                |",
+            "   |                expected due to this",
+            "   |",
+            "   = note: consider parsing the string with `.parse::<i32>()`",
+            "   = help: try `fetch_name().len() as i32`",
+        ]
+        tail = [f"post log {i}" for i in range(1, 30)]
+        raw = head + rust_diag + tail
+
+        processed, collapsed = trim_log.preprocess_lines(raw)
+        grouped, trace_omitted, trace_indices = trim_log.group_trace_blocks(processed)
+        self.assertEqual(trace_omitted, 0)
+        self.assertEqual(len(trace_indices), len(rust_diag))
+
+        kept, crit = trim_log.select_indices(grouped, max_lines=120, trace_indices=trace_indices)
+        out = trim_log.render_output(grouped, kept, crit, collapsed + trace_omitted, max_lines=120)
+        joined = "\n".join(out)
+        for ln in rust_diag:
+            self.assertIn(ln, joined)
 
 
 class TestReadSymbol(unittest.TestCase):

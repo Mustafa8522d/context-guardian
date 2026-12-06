@@ -142,8 +142,8 @@ python scripts/trim_log.py --save-raw .ai/last_run.log -- pytest -vv
 -->
 
 - **Surgical Symbol Reader (`scripts/read_symbol.py`)** — Python `ast` + string/comment/paren-aware brace balancing across C/C++ (Allman, destructors, C++14 digit separators), Rust lifetimes, React/TypeScript arrow functions & object return types, C#, Java, Go, Dart, and GDScript.
-- **Git-Diff Recon & Ignore Inheritance (`scripts/repo_map.py`)** — `--changed` (`cg diff`) mode, anchored `.gitignore`/`.cgignore` inheritance across monorepo subdirectories, and Allman + single-line C#/Java support.
-- **Exit-Code-Preserving Wrapper (`scripts/trim_log.py`)** — Direct `-- <command>` execution with `--save-raw`, global warning deduplication across files, and strict `--max-lines` cap.
+- **Git-Diff Recon & Multi-Line Signatures (`scripts/repo_map.py`)** — `--changed` (`cg diff`) mode, anchored `.gitignore`/`.cgignore` inheritance across monorepo subdirectories, Allman + single-line C#/Java support, and wrapped multi-line C/C++/C#/Java signature detection.
+- **Stack-Trace-Aware Log Wrapper (`scripts/trim_log.py`)** — Direct `-- <command>` execution with `--save-raw`, real exit-code preservation, global warning deduplication across files, and block-aware Python/Java/C++/Rust stack-trace & diagnostic grouping (capped cleanly at first 10 + last 15 lines for deep traces).
 
 <details>
 <summary>Supported languages &amp; repository layout</summary>

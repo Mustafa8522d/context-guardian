@@ -78,6 +78,42 @@ PROGRESS_NOISE_RE = re.compile(
 HEAD_KEEP = 10
 TAIL_KEEP = 25
 CONTEXT_RADIUS = 3
+MAX_TRACE_BLOCK_LINES = 25
+TRACE_HEAD_KEEP = 10
+TRACE_TAIL_KEEP = 15
+
+PY_TRACE_START_RE = re.compile(r"^\s*Traceback \(most recent call last\):\s*$")
+PY_TRACE_BRIDGE_RE = re.compile(
+    r"^\s*(?:During handling of the above exception, another exception occurred:"
+    r"|The above exception was the direct cause of the following exception:)\s*$"
+)
+PY_TRACE_EXC_RE = re.compile(
+    r"^[A-Za-z_][\w.]*(?:Error|Exception|Warning|Exit|Interrupt)\b|^[A-Za-z_][\w.]*:\s"
+)
+
+JAVA_TRACE_START_RE = re.compile(
+    r"(?:^|\s)(?:[A-Za-z_][\w.$]*(?:Exception|Error)\b|Caused by:|Exception in thread\b)"
+)
+JAVA_TRACE_CONT_RE = re.compile(
+    r"^(?:\s+at\s+\S+|\s+\.\.\.\s+\d+\s+(?:more|common frames omitted)\b|\s*(?:Caused by|Suppressed):)"
+)
+
+COMPILER_ERR_START_RE = re.compile(
+    r"(?:^|\s)(?:error(?:\[E\d+\])?:|fatal error:)", re.IGNORECASE
+)
+COMPILER_DIAG_CONT_RE = re.compile(
+    r"^(?:"
+    r"\s*-->\s+"
+    r"|\s*\d*\s*\|"
+    r"|\s*[\^~]+(?:\s|$|.*)"
+    r"|\s*=\s*(?:note|help):"
+    r"|\s*(?:note|help|warning):"
+    r"|\S+:\d+(?::\d+)?:\s*(?:(?:note|help|warning):|required from|in instantiation of)"
+    r"|\s*(?:in instantiation of|required from|In file included from|from\s+\S+:\d+)"
+    r")",
+    re.IGNORECASE,
+)
+CARET_LINE_RE = re.compile(r"^\s*[\^~]+\s*$")
 
 
 def configure_stdio() -> None:
@@ -179,13 +215,146 @@ def preprocess_lines(raw_lines: List[str]) -> Tuple[List[str], int]:
     return processed, collapsed_count
 
 
-def select_indices(lines: List[str], max_lines: int) -> Tuple[List[int], Set[int]]:
+def _scan_python_traceback(lines: List[str], start: int) -> int:
+    """Return inclusive end index of a Python traceback starting at `start`."""
+    n = len(lines)
+    j = start + 1
+    while j < n:
+        ln = lines[j]
+        if not ln.strip():
+            # Allow a blank line only if immediately followed by a chained-exception bridge
+            if j + 1 < n and PY_TRACE_BRIDGE_RE.match(lines[j + 1]):
+                j += 1
+                continue
+            break
+        if ln[0] in (" ", "\t"):
+            j += 1
+            continue
+        if PY_TRACE_START_RE.match(ln) or PY_TRACE_BRIDGE_RE.match(ln):
+            j += 1
+            continue
+        if PY_TRACE_EXC_RE.match(ln) or is_critical_line(ln):
+            j += 1
+            # Consume indented continuation lines of multi-line exception message
+            while j < n and lines[j] and lines[j][0] in (" ", "\t"):
+                j += 1
+            # If chained traceback follows immediately, keep scanning
+            if j < n and PY_TRACE_BRIDGE_RE.match(lines[j]):
+                continue
+            if j + 1 < n and not lines[j].strip() and PY_TRACE_BRIDGE_RE.match(lines[j + 1]):
+                j += 1
+                continue
+            break
+        break
+    return max(start, j - 1)
+
+
+def _scan_java_trace(lines: List[str], start: int) -> int:
+    """Return inclusive end index of a Java/Kotlin stack trace starting at `start`."""
+    n = len(lines)
+    j = start + 1
+    while j < n:
+        ln = lines[j]
+        if JAVA_TRACE_CONT_RE.match(ln):
+            j += 1
+            continue
+        break
+    return max(start, j - 1)
+
+
+def _scan_compiler_diag(lines: List[str], start: int) -> int:
+    """Return inclusive end index of a C++/Rust multi-line compiler diagnostic."""
+    n = len(lines)
+    j = start + 1
+    while j < n:
+        ln = lines[j]
+        if not ln.strip():
+            break
+        if COMPILER_DIAG_CONT_RE.match(ln):
+            j += 1
+            continue
+        # Indented source snippet line immediately before a caret/underline line
+        if ln[0] in (" ", "\t") and j + 1 < n and (
+            CARET_LINE_RE.match(lines[j + 1]) or COMPILER_DIAG_CONT_RE.match(lines[j + 1])
+        ):
+            j += 1
+            continue
+        break
+    return max(start, j - 1)
+
+
+def group_trace_blocks(lines: List[str]) -> Tuple[List[str], int, Set[int]]:
+    """Group multi-line stack traces and compiler diagnostics, capping any block >25 lines.
+
+    Blocks exceeding MAX_TRACE_BLOCK_LINES (25) keep first 10 lines + 1 omission marker
+    + last 15 lines. Returns (updated_lines, extra_omitted_count, trace_line_indices).
+    """
+    n = len(lines)
+    out: List[str] = []
+    trace_indices: Set[int] = set()
+    omitted_total = 0
+    i = 0
+
+    while i < n:
+        ln = lines[i]
+        block_end: Optional[int] = None
+
+        if PY_TRACE_START_RE.match(ln):
+            end = _scan_python_traceback(lines, i)
+            if end > i:
+                block_end = end
+        elif (
+            JAVA_TRACE_START_RE.search(ln)
+            and i + 1 < n
+            and JAVA_TRACE_CONT_RE.match(lines[i + 1])
+        ):
+            end = _scan_java_trace(lines, i)
+            if end > i:
+                block_end = end
+        elif is_critical_line(ln) and COMPILER_ERR_START_RE.search(ln):
+            end = _scan_compiler_diag(lines, i)
+            if end > i:
+                block_end = end
+
+        if block_end is None:
+            out.append(ln)
+            i += 1
+            continue
+
+        block = lines[i : block_end + 1]
+        if len(block) > MAX_TRACE_BLOCK_LINES:
+            dropped = len(block) - (TRACE_HEAD_KEEP + TRACE_TAIL_KEEP)
+            omitted_total += dropped
+            marker = (
+                f"[... {dropped} stack/error lines omitted; see --save-raw log ...]"
+            )
+            kept_block = [
+                *block[:TRACE_HEAD_KEEP],
+                marker,
+                *block[-TRACE_TAIL_KEEP:],
+            ]
+        else:
+            kept_block = block
+
+        start_out = len(out)
+        out.extend(kept_block)
+        trace_indices.update(range(start_out, len(out)))
+        i = block_end + 1
+
+    return out, omitted_total, trace_indices
+
+
+def select_indices(
+    lines: List[str],
+    max_lines: int,
+    trace_indices: Optional[Set[int]] = None,
+) -> Tuple[List[int], Set[int]]:
     """Select line indices to keep, respecting priority and max_lines."""
     n = len(lines)
     if n == 0:
         return [], set()
 
-    critical_indices: Set[int] = set()
+    critical_indices: Set[int] = set(trace_indices) if trace_indices else set()
     summary_indices: Set[int] = set()
     head_indices: Set[int] = set(range(min(HEAD_KEEP, n)))
     tail_indices: Set[int] = set(range(max(0, n - TAIL_KEEP), n))
@@ -355,9 +524,13 @@ def main(argv: Optional[List[str]] = None) -> int:
     raw_lines = raw_text.splitlines()
     if raw_lines:
         processed, collapsed_count = preprocess_lines(raw_lines)
-        kept_indices, critical_indices = select_indices(processed, effective_cap)
+        grouped, trace_omitted, trace_indices = group_trace_blocks(processed)
+        collapsed_count += trace_omitted
+        kept_indices, critical_indices = select_indices(
+            grouped, effective_cap, trace_indices=trace_indices
+        )
         output = render_output(
-            processed,
+            grouped,
             kept_indices,
             critical_indices,
             collapsed_count,
