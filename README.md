@@ -1,3 +1,6 @@
+<p align="center">
+  <img src="assets/logo.png" width="180" alt="context-guardian logo" />
+</p>
 # context-guardian
 
 A universal, model-agnostic Agent Skill that prevents context bloat and quota burn across **Claude**, **Gemini**, and other AI coding agents—without sacrificing code quality.
