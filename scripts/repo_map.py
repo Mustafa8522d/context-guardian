@@ -2,18 +2,20 @@
 """Compact, cross-platform repository map and symbol extractor.
 
 Standard library only. Prints a high-signal project overview (~300-800 tokens)
-while ignoring heavy, generated, lockfile, and binary paths across all stacks.
+while ignoring heavy, generated, lockfile, binary, and .gitignore/.cgignore paths.
+Supports --changed to map only modified/untracked files in git repositories.
 """
 
 from __future__ import annotations
 
 import argparse
+import fnmatch
 import os
 import re
 import subprocess
 import sys
 from pathlib import Path
-from typing import Dict, List, Optional, Pattern, Tuple
+from typing import Dict, List, Optional, Pattern, Set, Tuple
 
 IGNORED_DIRS = {
     ".git",
@@ -133,7 +135,7 @@ LANG_PATTERNS: Dict[str, List[Tuple[str, Pattern[str], int]]] = {
         (
             "fn",
             re.compile(
-                r"^\s*(?:export\s+)?(?:const|let)\s+([A-Za-z_$][\w$]*)\s*(?::[^=]+)?=\s*(?:async\s+)?(?:\([^)]*\)|[A-Za-z_$][\w$]*)\s*=>"
+                r"^\s*(?:export\s+)?(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*(?::[^=]+)?=\s*(?:async\s+)?(?:<[^>]+>\s*)?(?:\(.*\)|[A-Za-z_$][\w$]*)\s*(?::[^=]+?)?=>"
             ),
             1,
         ),
@@ -147,7 +149,7 @@ LANG_PATTERNS: Dict[str, List[Tuple[str, Pattern[str], int]]] = {
             re.compile(
                 r"^\s*(?:(?:virtual|static|inline|explicit|constexpr|friend|extern)\s+)*"
                 r"(?:[A-Za-z_][\w:<>*&\s,~]*?\s+)?([A-Za-z_~]\w*(?:::[A-Za-z_~]\w*)?)\s*\([^;{}]*\)"
-                r"\s*(?:const\s*)?(?:override\s*)?(?:final\s*)?(?:noexcept(?:\([^)]*\))?\s*)?(?::\s*[^{;]+)?(\{)?\s*$"
+                r"\s*(?:const\s*)?(?:override\s*)?(?:final\s*)?(?:noexcept(?:\([^)]*\))?\s*)?(?::\s*[^{;]+)?(?:(\{).*|\s*)$"
             ),
             1,
         ),
@@ -156,14 +158,15 @@ LANG_PATTERNS: Dict[str, List[Tuple[str, Pattern[str], int]]] = {
         (
             "cls",
             re.compile(
-                r"^\s*(?:public|private|protected|internal|static|abstract|sealed|partial|\s)+\s*(?:class|struct|interface|record|enum)\s+([A-Za-z_]\w*)"
+                r"^\s*(?:(?:public|private|protected|internal|static|abstract|sealed|partial|readonly|ref)\s+)*(?:class|struct|interface|record|enum)\s+([A-Za-z_]\w*)"
             ),
             1,
         ),
         (
             "fn",
             re.compile(
-                r"^\s*(?:public|private|protected|internal)\s+(?:(?:static|virtual|override|async|abstract|sealed|extern|new|unsafe|readonly)\s+)*(?:[\w<>?\[\],.\s]+?)\s+([A-Za-z_]\w*)\s*(?:<[^>]+>)?\s*\([^;]*\)\s*(?:where\b[^{]*)?(?:\{|=>)"
+                r"^\s*(?:(?:public|private|protected|internal|static|virtual|override|async|abstract|sealed|extern|new|unsafe|partial)\s+)*"
+                r"(?:[A-Za-z_][\w<>?\[\],.\s]*?)\s+([A-Za-z_]\w*)\s*(?:<[^>]+>)?\s*\([^;{}]*\)\s*(?:where\b[^{;]*)?(?:(\{|=>).*|\s*)$"
             ),
             1,
         ),
@@ -189,6 +192,30 @@ LANG_PATTERNS: Dict[str, List[Tuple[str, Pattern[str], int]]] = {
         ("sig", re.compile(r"^\s*signal\s+([A-Za-z_]\w*)"), 1),
         ("fn", re.compile(r"^\s*(?:static\s+)?func\s+([A-Za-z_]\w*)\s*\("), 1),
     ],
+    "java": [
+        ("cls", re.compile(r"^\s*(?:(?:public|private|protected|static|final|abstract|sealed|non-sealed)\s+)*(?:class|interface|enum|record)\s+([A-Za-z_]\w*)"), 1),
+        ("fn", re.compile(r"^\s*(?:(?:public|private|protected|static|final|synchronized|abstract|default|native)\s+)+(?:<[^>]+>\s+)?(?:[\w<>\[\],.?]+\s+)+([A-Za-z_]\w*)\s*\([^;{}]*\)\s*(?:throws\s+[^{;]+)?(?:(\{).*|\s*)$"), 1),
+    ],
+    "kt": [
+        ("cls", re.compile(r"^\s*(?:(?:public|private|protected|internal|open|abstract|sealed|data|value|enum|inner|annotation)\s+)*(?:class|interface|object)\s+([A-Za-z_]\w*)"), 1),
+        ("fn", re.compile(r"^\s*(?:(?:public|private|protected|internal|open|override|suspend|inline|tailrec|operator|infix)\s+)*fun\s+(?:<[^>]+>\s+)?(?:[A-Za-z_][\w<>?.*]*\.)?([A-Za-z_]\w*)\s*\("), 1),
+    ],
+    "swift": [
+        ("cls", re.compile(r"^\s*(?:(?:public|private|internal|fileprivate|open|final|indirect)\s+)*(?:class|struct|enum|protocol|actor|extension)\s+([A-Za-z_]\w*)"), 1),
+        ("fn", re.compile(r"^\s*(?:(?:public|private|internal|fileprivate|open|static|class|override|mutating|nonmutating)\s+)*func\s+([A-Za-z_]\w*)\s*[<(]"), 1),
+    ],
+    "php": [
+        ("cls", re.compile(r"^\s*(?:(?:abstract|final|readonly)\s+)*(?:class|interface|trait|enum)\s+([A-Za-z_]\w*)"), 1),
+        ("fn", re.compile(r"^\s*(?:(?:public|private|protected|static|abstract|final)\s+)*function\s+&?\s*([A-Za-z_]\w*)\s*\("), 1),
+    ],
+    "sql": [
+        ("tbl", re.compile(r"^\s*CREATE\s+(?:OR\s+REPLACE\s+)?(?:TEMP(?:ORARY)?\s+)?(?:TABLE|VIEW|MATERIALIZED\s+VIEW)\s+(?:IF\s+NOT\s+EXISTS\s+)?([A-Za-z_][\w.]*)", re.IGNORECASE), 1),
+        ("fn", re.compile(r"^\s*CREATE\s+(?:OR\s+REPLACE\s+)?(?:FUNCTION|PROCEDURE|TRIGGER)\s+([A-Za-z_][\w.]*)", re.IGNORECASE), 1),
+    ],
+    "proto": [
+        ("msg", re.compile(r"^\s*(?:message|service|enum)\s+([A-Za-z_]\w*)"), 1),
+        ("rpc", re.compile(r"^\s*rpc\s+([A-Za-z_]\w*)\s*\("), 1),
+    ],
 }
 
 EXT_TO_LANG: Dict[str, str] = {
@@ -209,12 +236,120 @@ EXT_TO_LANG: Dict[str, str] = {
     ".hpp": "cpp",
     ".hxx": "cpp",
     ".ino": "cpp",
+    ".hlsl": "cpp",
+    ".glsl": "cpp",
+    ".vert": "cpp",
+    ".frag": "cpp",
+    ".comp": "cpp",
     ".cs": "cs",
     ".rs": "rs",
     ".go": "go",
     ".dart": "dart",
     ".gd": "gd",
+    ".java": "java",
+    ".kt": "kt",
+    ".kts": "kt",
+    ".swift": "swift",
+    ".php": "php",
+    ".sql": "sql",
+    ".proto": "proto",
 }
+
+
+class IgnoreRule:
+    """Single parsed .gitignore / .cgignore rule bound to its defining directory."""
+
+    __slots__ = ("pattern", "negated", "dir_only", "anchored", "base_dir")
+
+    def __init__(
+        self,
+        pattern: str,
+        negated: bool,
+        dir_only: bool,
+        anchored: bool,
+        base_dir: Path,
+    ) -> None:
+        self.pattern = pattern
+        self.negated = negated
+        self.dir_only = dir_only
+        self.anchored = anchored
+        self.base_dir = base_dir
+
+    def matches(self, rel_posix: str, name: str, is_dir: bool) -> bool:
+        if self.dir_only and not is_dir:
+            return False
+        if self.anchored:
+            if fnmatch.fnmatchcase(rel_posix, self.pattern):
+                return True
+            if self.pattern.startswith("**/") and fnmatch.fnmatchcase(
+                rel_posix, self.pattern[3:]
+            ):
+                return True
+            return False
+        return fnmatch.fnmatchcase(name, self.pattern) or fnmatch.fnmatchcase(
+            rel_posix, f"*/{self.pattern}"
+        )
+
+
+class IgnoreMatcher:
+    """Lightweight stdlib matcher for .gitignore and .cgignore files."""
+
+    def __init__(self, root: Path, extra_roots: Optional[List[Path]] = None) -> None:
+        self.root = root.resolve()
+        self.rules: List[IgnoreRule] = []
+        search_dirs: List[Path] = []
+        if extra_roots:
+            for r in extra_roots:
+                resolved_r = r.resolve()
+                if resolved_r not in search_dirs and resolved_r != self.root:
+                    search_dirs.append(resolved_r)
+        search_dirs.append(self.root)
+        for d in search_dirs:
+            for fname in (".gitignore", ".cgignore"):
+                self._load_file(d / fname)
+
+    def _load_file(self, path: Path) -> None:
+        if not path.is_file():
+            return
+        try:
+            content = path.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            return
+        base_dir = path.parent.resolve()
+        for raw in content.splitlines():
+            line = raw.strip()
+            if not line or line.startswith("#"):
+                continue
+            negated = line.startswith("!")
+            if negated:
+                line = line[1:].strip()
+            if not line:
+                continue
+            dir_only = line.endswith("/")
+            if dir_only:
+                line = line.rstrip("/")
+            anchored = "/" in line
+            if line.startswith("/"):
+                line = line.lstrip("/")
+            if line:
+                self.rules.append(
+                    IgnoreRule(line, negated, dir_only, anchored, base_dir)
+                )
+
+    def is_ignored(self, path: Path, is_dir: bool) -> bool:
+        if not self.rules:
+            return False
+        resolved_path = path.resolve()
+        matched = False
+        name = resolved_path.name
+        for rule in self.rules:
+            try:
+                rel_posix = resolved_path.relative_to(rule.base_dir).as_posix()
+            except ValueError:
+                continue
+            if rule.matches(rel_posix, name, is_dir):
+                matched = not rule.negated
+        return matched
 
 
 def configure_stdio() -> None:
@@ -261,15 +396,15 @@ def extract_symbols(path: Path, limit: int = MAX_SYMBOLS_PER_FILE) -> List[str]:
             m = pattern.match(line)
             if not m:
                 continue
-            if lang == "cpp" and kind == "fn" and not m.group(2):
-                # Allman-style: require next non-empty line to begin with '{'
+            if lang in ("cpp", "cs", "java") and kind == "fn" and not m.group(2):
+                # Allman-style: require next non-empty line to begin with '{' or '=>'
                 next_nonempty = ""
                 for nxt in file_lines[idx + 1 : idx + 4]:
                     s = nxt.strip()
                     if s:
                         next_nonempty = s
                         break
-                if not next_nonempty.startswith("{"):
+                if not next_nonempty.startswith(("{", "=>")):
                     continue
             name = m.group(grp)
             base_name = name.split("::")[-1].lstrip("~")
@@ -287,9 +422,15 @@ def extract_symbols(path: Path, limit: int = MAX_SYMBOLS_PER_FILE) -> List[str]:
 
 
 def walk_tree(
-    root: Path, max_depth: int, max_files: int, include_symbols: bool
+    root: Path,
+    max_depth: int,
+    max_files: int,
+    include_symbols: bool,
+    matcher: Optional[IgnoreMatcher] = None,
 ) -> Tuple[List[str], int, int, bool]:
     """Return (formatted_lines, shown_files, total_files_seen, truncated)."""
+    if matcher is None:
+        matcher = IgnoreMatcher(root)
     lines: List[str] = [f"{root.name}/"]
     shown_files = 0
     total_files = 0
@@ -314,10 +455,14 @@ def walk_tree(
                 if entry.is_symlink():
                     continue
                 if entry.is_dir():
-                    if not is_ignored_dir(entry.name):
+                    if not is_ignored_dir(entry.name) and not matcher.is_ignored(
+                        entry, True
+                    ):
                         dirs.append(entry)
                 elif entry.is_file():
-                    if not is_ignored_file(entry.name):
+                    if not is_ignored_file(entry.name) and not matcher.is_ignored(
+                        entry, False
+                    ):
                         files.append(entry)
             except OSError:
                 continue
@@ -349,10 +494,10 @@ def walk_tree(
     return lines, shown_files, total_files, truncated
 
 
-def run_git_cmd(root: Path, args: List[str], max_lines: int = 20) -> Optional[str]:
+def run_git_cmd(root: Path, args: List[str], max_lines: Optional[int] = 20) -> Optional[str]:
     try:
         proc = subprocess.run(
-            ["git", *args],
+            ["git", "-c", "core.quotepath=false", *args],
             cwd=str(root),
             capture_output=True,
             text=True,
@@ -368,10 +513,89 @@ def run_git_cmd(root: Path, args: List[str], max_lines: int = 20) -> Optional[st
     out_lines = [ln.rstrip() for ln in proc.stdout.splitlines() if ln.strip()]
     if not out_lines:
         return ""
-    if len(out_lines) > max_lines:
+    if max_lines is not None and len(out_lines) > max_lines:
         omitted = len(out_lines) - max_lines
         out_lines = out_lines[:max_lines] + [f"... ({omitted} more lines)"]
     return "\n".join(out_lines)
+
+
+def get_git_root(root: Path) -> Optional[Path]:
+    inside = run_git_cmd(root, ["rev-parse", "--is-inside-work-tree"], max_lines=1)
+    if inside != "true":
+        return None
+    toplevel_str = run_git_cmd(root, ["rev-parse", "--show-toplevel"], max_lines=1)
+    return Path(toplevel_str).resolve() if toplevel_str else None
+
+
+def collect_changed_files(
+    root: Path,
+    max_files: int,
+    include_symbols: bool,
+    matcher: Optional[IgnoreMatcher] = None,
+) -> Optional[Tuple[List[str], int, int]]:
+    """Collect modified, staged, and untracked files under root via git.
+
+    Returns None if not inside a git work tree, else (lines, shown, total).
+    """
+    repo_top = get_git_root(root)
+    if repo_top is None:
+        return None
+    if matcher is None:
+        matcher = IgnoreMatcher(root, extra_roots=[repo_top])
+
+    rel_candidates: Set[str] = set()
+    for git_args in (
+        ["diff", "--name-only", "--relative", "--", "."],
+        ["diff", "--name-only", "--cached", "--relative", "--", "."],
+        ["ls-files", "--others", "--exclude-standard", "--", "."],
+    ):
+        out = run_git_cmd(root, git_args, max_lines=None)
+        if out:
+            rel_candidates.update(out.splitlines())
+
+    valid_files: List[Tuple[str, Path]] = []
+    for rel in sorted(rel_candidates, key=str.lower):
+        candidate = (root / rel).resolve()
+        if not candidate.is_file():
+            continue
+        try:
+            sub_rel = candidate.relative_to(root)
+        except ValueError:
+            continue
+        if any(is_ignored_dir(part) for part in sub_rel.parts[:-1]):
+            continue
+        # Check directory ignore rules (.gitignore / .cgignore) on all ancestor dirs under root
+        parent_ignored = False
+        cur_parent = root
+        for part in sub_rel.parts[:-1]:
+            cur_parent = cur_parent / part
+            if matcher.is_ignored(cur_parent, True):
+                parent_ignored = True
+                break
+        if parent_ignored:
+            continue
+        if is_ignored_file(candidate.name) or matcher.is_ignored(candidate, False):
+            continue
+        valid_files.append((sub_rel.as_posix(), candidate))
+
+    total = len(valid_files)
+    lines: List[str] = [f"{root.name}/ (changed files)"]
+    if total == 0:
+        lines.append("  (no modified or untracked files)")
+        return lines, 0, 0
+
+    shown = 0
+    for rel_posix, fpath in valid_files:
+        if shown >= max_files:
+            break
+        shown += 1
+        entry_line = f"  {rel_posix}"
+        if include_symbols:
+            syms = extract_symbols(fpath)
+            if syms:
+                entry_line += f"  [{', '.join(syms)}]"
+        lines.append(entry_line)
+    return lines, shown, total
 
 
 def get_git_section(root: Path) -> List[str]:
@@ -418,6 +642,11 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
         action="store_true",
         help="Extract key classes/structs/functions/components with line numbers.",
     )
+    parser.add_argument(
+        "--changed",
+        action="store_true",
+        help="Only map modified, staged, and untracked files in git (falls back to full map outside git).",
+    )
     return parser.parse_args(argv)
 
 
@@ -431,7 +660,29 @@ def main(argv: Optional[List[str]] = None) -> int:
 
     depth = max(1, args.depth)
     max_files = max(1, args.max_files)
-    tree_lines, shown, total, truncated = walk_tree(root, depth, max_files, args.symbols)
+    repo_top = get_git_root(root)
+    matcher = IgnoreMatcher(root, extra_roots=[repo_top] if repo_top else None)
+
+    if args.changed:
+        changed_result = collect_changed_files(
+            root, max_files, args.symbols, matcher
+        )
+        if changed_result is not None:
+            tree_lines, shown, total = changed_result
+            print(f"# Repo Map (changed): {root}")
+            print("\n".join(tree_lines))
+            if total > shown:
+                print(
+                    f"... ({total - shown} additional changed files omitted; max-files={max_files})"
+                )
+            git_lines = get_git_section(root)
+            if git_lines:
+                print("\n".join(git_lines))
+            return 0
+
+    tree_lines, shown, total, truncated = walk_tree(
+        root, depth, max_files, args.symbols, matcher
+    )
 
     print(f"# Repo Map: {root}")
     print("\n".join(tree_lines))

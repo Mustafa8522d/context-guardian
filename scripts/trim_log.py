@@ -1,18 +1,20 @@
 #!/usr/bin/env python3
-"""Noise-reducing log trimmer for compiler, build, test, and runtime logs.
+"""Noise-reducing log trimmer and exit-code-preserving command wrapper.
 
-Standard library only. Reads stdin or --file, strips ANSI escapes, collapses
-repetitive progress/build noise, preserves errors with +/-3 lines of context,
-head/tail/summary lines, and enforces a strict --max-lines cap.
+Standard library only. Reads stdin, --file, or runs `-- <command...>`, strips ANSI
+escapes, collapses progress noise and duplicate warnings, preserves errors with
++/-3 lines of context, head/tail/summary lines, and enforces a --max-lines cap.
 """
 
 from __future__ import annotations
 
 import argparse
 import re
+import shutil
+import subprocess
 import sys
 from pathlib import Path
-from typing import List, Optional, Set, Tuple
+from typing import Dict, List, Optional, Set, Tuple
 
 ANSI_RE = re.compile(
     r"\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07\x1b]*(?:\x07|\x1b\\)|[@-Z\\-_])"
@@ -34,8 +36,14 @@ BENIGN_CRITICAL_RE = re.compile(
 
 REAL_ERROR_RE = re.compile(
     r"(?:\b(?:fatal|traceback|undefined|panic|unresolved|segfault)\b"
-    r"|\b(?:error|fail|failed|exception)\s*[:(!]"
+    r"|\b(?:errors?|failures?|failed)\s*[:=]\s*[1-9]\d*\b"
+    r"|\b(?:errors?|fail|failed|failures?|exception)\s*[:(!](?!\s*0\b)"
     r"|\b[1-9]\d*\s+(?:errors?|failures?|failed)\b)",
+    re.IGNORECASE,
+)
+
+WARNING_RE = re.compile(
+    r"(?:\bwarning\s*[:(\[]|\bwarn\s*[:(\[]|^\s*warning\b)",
     re.IGNORECASE,
 )
 
@@ -103,7 +111,7 @@ def clean_line(raw: str) -> str:
 
 
 def preprocess_lines(raw_lines: List[str]) -> Tuple[List[str], int]:
-    """Strip ANSI, collapse progress bursts & consecutive duplicates.
+    """Strip ANSI, collapse progress bursts, consecutive & global warning duplicates.
 
     Returns (processed_lines, collapsed_count).
     """
@@ -112,6 +120,8 @@ def preprocess_lines(raw_lines: List[str]) -> Tuple[List[str], int]:
     progress_burst = 0
     prev_line: Optional[str] = None
     repeat_count = 0
+    seen_warnings: Dict[str, int] = {}
+    warning_extra_counts: Dict[str, int] = {}
 
     def flush_repeats() -> None:
         nonlocal repeat_count, collapsed_count
@@ -139,6 +149,18 @@ def preprocess_lines(raw_lines: List[str]) -> Tuple[List[str], int]:
 
         flush_progress()
 
+        # Deduplicate identical warning lines globally (both consecutive and across files)
+        if not is_critical and not is_summary and WARNING_RE.search(line):
+            flush_repeats()
+            prev_line = None
+            if line in seen_warnings:
+                warning_extra_counts[line] = warning_extra_counts.get(line, 0) + 1
+                collapsed_count += 1
+                continue
+            seen_warnings[line] = len(processed)
+            processed.append(line)
+            continue
+
         if prev_line is not None and line == prev_line and line != "":
             repeat_count += 1
             continue
@@ -149,6 +171,11 @@ def preprocess_lines(raw_lines: List[str]) -> Tuple[List[str], int]:
 
     flush_repeats()
     flush_progress()
+
+    for warn_line, extra in warning_extra_counts.items():
+        first_idx = seen_warnings[warn_line]
+        processed[first_idx] = f"{processed[first_idx]}  (seen {extra + 1}x)"
+
     return processed, collapsed_count
 
 
@@ -198,6 +225,7 @@ def render_output(
     critical_indices: Set[int],
     collapsed_count: int,
     max_lines: int,
+    display_cap: Optional[int] = None,
 ) -> List[str]:
     """Render selected lines with gap markers while strictly capping output to max_lines."""
     if not kept_indices:
@@ -236,19 +264,48 @@ def render_output(
 
     final_omitted = collapsed_count + (len(lines) - len(indices))
     if final_omitted > 0:
+        shown_cap = display_cap if display_cap is not None else max_lines
         rendered.append(
-            f"[trim_log] {final_omitted} noisy/non-critical lines omitted (cap={max_lines})."
+            f"[trim_log] {final_omitted} noisy/non-critical lines omitted (cap={shown_cap})."
         )
     return rendered[:max_lines]
 
 
-def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
+def run_wrapped_command(cmd: List[str]) -> Tuple[str, int]:
+    """Run command capturing merged stdout+stderr and returning (output, exit_code)."""
+    resolved = shutil.which(cmd[0]) or cmd[0]
+    try:
+        proc = subprocess.run(
+            [resolved, *cmd[1:]],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            check=False,
+        )
+        return proc.stdout or "", proc.returncode
+    except OSError as exc:
+        return f"ERROR: failed to execute '{cmd[0]}': {exc}\n", 127
+
+
+def parse_args(argv: Optional[List[str]] = None) -> Tuple[argparse.Namespace, List[str]]:
+    raw_argv = list(sys.argv[1:] if argv is None else argv)
+    cmd: List[str] = []
+    if "--" in raw_argv:
+        sep = raw_argv.index("--")
+        cmd = raw_argv[sep + 1 :]
+        raw_argv = raw_argv[:sep]
+
     parser = argparse.ArgumentParser(
-        description="Strip ANSI noise and trim verbose logs while preserving errors and summaries."
+        description=(
+            "Strip ANSI noise and trim verbose logs while preserving errors and summaries. "
+            "Pass `-- <command...>` to execute a command directly and preserve its exit code."
+        )
     )
     parser.add_argument(
         "--file",
-        help="Path to a log file to trim (reads stdin if omitted).",
+        help="Path to a log file to trim (reads stdin if omitted and no `-- <cmd>` given).",
     )
     parser.add_argument(
         "--max-lines",
@@ -256,15 +313,22 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
         default=120,
         help="Hard cap on output lines (default: 120).",
     )
-    return parser.parse_args(argv)
+    parser.add_argument(
+        "--save-raw",
+        help="Optional file path (e.g., .ai/last_run.log) to save the full untrimmed log.",
+    )
+    return parser.parse_args(raw_argv), cmd
 
 
 def main(argv: Optional[List[str]] = None) -> int:
     configure_stdio()
-    args = parse_args(argv)
+    args, cmd = parse_args(argv)
     max_lines = max(5, args.max_lines)
+    exit_code = 0
 
-    if args.file:
+    if cmd:
+        raw_text, exit_code = run_wrapped_command(cmd)
+    elif args.file:
         path = Path(args.file)
         if not path.exists() or not path.is_file():
             print(f"Error: file not found: {path}", file=sys.stderr)
@@ -277,19 +341,36 @@ def main(argv: Optional[List[str]] = None) -> int:
     else:
         raw_text = sys.stdin.read()
 
+    if args.save_raw:
+        try:
+            raw_out = Path(args.save_raw)
+            raw_out.parent.mkdir(parents=True, exist_ok=True)
+            raw_out.write_text(raw_text, encoding="utf-8", errors="replace")
+        except OSError as exc:
+            print(f"Warning: could not save raw log to {args.save_raw}: {exc}", file=sys.stderr)
+
+    reserve_exit_line = 1 if (cmd and exit_code != 0) else 0
+    effective_cap = max(1, max_lines - reserve_exit_line)
+
     raw_lines = raw_text.splitlines()
-    if not raw_lines:
-        return 0
+    if raw_lines:
+        processed, collapsed_count = preprocess_lines(raw_lines)
+        kept_indices, critical_indices = select_indices(processed, effective_cap)
+        output = render_output(
+            processed,
+            kept_indices,
+            critical_indices,
+            collapsed_count,
+            effective_cap,
+            display_cap=max_lines,
+        )
+        if output:
+            print("\n".join(output))
 
-    processed, collapsed_count = preprocess_lines(raw_lines)
-    kept_indices, critical_indices = select_indices(processed, max_lines)
-    output = render_output(
-        processed, kept_indices, critical_indices, collapsed_count, max_lines
-    )
+    if cmd and exit_code != 0:
+        print(f"[trim_log] command exited with code {exit_code}.")
 
-    if output:
-        print("\n".join(output))
-    return 0
+    return exit_code
 
 
 if __name__ == "__main__":

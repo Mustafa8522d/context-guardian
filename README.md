@@ -48,6 +48,7 @@ git clone --depth 1 https://github.com/Mustafa8522d/context-guardian.git .agents
 | :--- | :--- |
 | `/context-guardian` | Activate the full protocol explicitly (also auto-triggers during multi-step coding/debugging/refactoring). |
 | `cg map` | Map the repo and extract key symbols with line numbers via `repo_map.py`. |
+| `cg diff` | Map only modified, staged, and untracked `git` files with symbols (`--changed`). |
 | `cg state` | Update `.ai/STATE.md` (<80 lines) with current goal, edited files, and decisions. |
 | `cg handoff` | Generate `.ai/HANDOFF.md` for a clean chat switch before context rot. |
 | `cg resume` | Read `.ai/HANDOFF.md` (and `.ai/STATE.md` if present) and continue immediately. |
@@ -55,7 +56,9 @@ git clone --depth 1 https://github.com/Mustafa8522d/context-guardian.git .agents
 **Standalone CLI:**
 ```bash
 python scripts/repo_map.py --path . --symbols
-pytest -vv 2>&1 | python scripts/trim_log.py --max-lines 120
+python scripts/repo_map.py --path . --changed --symbols
+python scripts/read_symbol.py src/actor.cpp GameActor::Tick
+python scripts/trim_log.py --save-raw .ai/last_run.log -- pytest -vv
 ```
 
 ---
@@ -63,8 +66,9 @@ pytest -vv 2>&1 | python scripts/trim_log.py --max-lines 120
 ## What's Inside
 
 - `SKILL.md` — Core protocol: zero-token recon, surgical reading invariant, delta memory (`.ai/STATE.md`), smart handoffs (`.ai/HANDOFF.md`), and `cg` shorthand triggers.
-- `scripts/repo_map.py` — Stdlib-only repo & multi-language symbol mapper (Python, JS/TS/TSX, C/C++/H/INO, C#, Rust, Go, Dart, GDScript) with built-in noise ignores and compact `git` status/diff.
-- `scripts/trim_log.py` — Stdlib-only log trimmer that strips ANSI escapes, collapses progress bars and duplicate lines, guards against benign matches (`0 errors`), and preserves real errors with ±3 lines of context.
+- `scripts/repo_map.py` — Stdlib-only repo & multi-language symbol mapper with `.gitignore`/`.cgignore` support, `--changed` git-diff recon, built-in noise ignores, and compact `git` status/diff.
+- `scripts/read_symbol.py` — Stdlib-only surgical symbol reader (`ast` for Python + brace/indent balancing across C/C++, JS/TS, Rust, Go, C#, Java, Kotlin, Swift, Dart, GDScript) that extracts complete functions/classes with doc-comments and line numbers.
+- `scripts/trim_log.py` — Stdlib-only log trimmer & command wrapper (`-- <cmd>`) that preserves real exit codes, strips ANSI escapes, deduplicates repeated warnings across files, and keeps real errors with ±3 lines of context.
 
 ---
 

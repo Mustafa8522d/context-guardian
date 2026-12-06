@@ -1,6 +1,6 @@
 ---
 name: context-guardian
-description: Universal token, quota, and context-quality optimizer for all models and project types (games, web/mobile apps, embedded/hardware, scripts, docs). Activates automatically during multi-step coding, debugging, refactoring, architecture, or content sessions—and immediately on explicit `/context-guardian` or `cg` shorthand commands (`cg map`, `cg state`, `cg handoff`, `cg resume`)—to prevent context bloat without losing accuracy or code quality.
+description: Universal token, quota, and context-quality optimizer for all models and project types (games, web/mobile apps, embedded/hardware, scripts, docs). Activates automatically during multi-step coding, debugging, refactoring, architecture, or content sessions—and immediately on explicit `/context-guardian` or `cg` shorthand commands (`cg map`, `cg diff`, `cg state`, `cg handoff`, `cg resume`)—to prevent context bloat without losing accuracy or code quality.
 ---
 
 # Context Guardian Protocol
@@ -12,23 +12,24 @@ Maximize answer accuracy while minimizing input token growth across every model 
 ## Quick Triggers (Shorthand Commands)
 Execute immediately when invoked—do not ask for confirmation:
 - `cg map` — Run `python "<skill_dir>/scripts/repo_map.py" --path . --symbols` and orient on the repo.
+- `cg diff` — Run `python "<skill_dir>/scripts/repo_map.py" --path . --changed --symbols` to inspect only modified/untracked files.
 - `cg state` — Update `.ai/STATE.md` (<80 lines) with current goal, edited files, and decisions.
 - `cg handoff` — Generate `.ai/HANDOFF.md` using `<skill_dir>/references/handoff_template.md` for a clean chat switch.
 - `cg resume` — Read `.ai/HANDOFF.md` (and `.ai/STATE.md` if present) and continue immediately.
 
 ## 1. Zero-Token Recon First
-- At the start of a fresh session or unfamiliar task, run `python "<skill_dir>/scripts/repo_map.py" --symbols` before manually listing directories or opening files.
+- At the start of a fresh session or unfamiliar task, run `python "<skill_dir>/scripts/repo_map.py" --symbols` (or `--changed --symbols` when resuming active edits) before manually listing directories or opening files.
 - Never open lockfiles, minified bundles, build artifacts, binaries, or engine intermediate folders (`node_modules`, `Intermediate`, `Saved`, `Library`, `.pio`, `dist`, `build`, `.venv`).
 
 ## 2. Surgical Reading (Zero Quality Loss)
-- Search by symbol or keyword (`grep` / code search) first, then read only the targeted line range.
+- Search by symbol or keyword (`grep` / code search) first, or extract a complete function/class directly via `python "<skill_dir>/scripts/read_symbol.py" <file> <Symbol>`, then read only targeted line ranges.
 - **Quality Invariant:** Before editing any function, class, or config block, always read the complete enclosing unit (plus relevant type definitions/interfaces) so edits remain 100% accurate. Never guess signatures or file contents.
 - Never re-read an unchanged file already present in the current conversation.
 - When editing large files, apply targeted diffs/patches instead of rewriting entire files unless explicitly required.
 
 ## 3. Noise-Free Terminal & Build Logs
 - Never dump raw verbose compiler, game engine, test runner, or serial logs directly into context.
-- Pipe noisy command output through `<command> 2>&1 | python "<skill_dir>/scripts/trim_log.py"` (or save to a temp log and pass `--file`) so only errors, stack traces, and summaries enter context.
+- Run noisy commands via `python "<skill_dir>/scripts/trim_log.py" --save-raw .ai/last_run.log -- <command>` (preserves the real exit code), or pipe `<command> 2>&1 | python "<skill_dir>/scripts/trim_log.py"`, so only errors, stack traces, and summaries enter context.
 
 ## 4. Persistent Delta Memory (`.ai/STATE.md`)
 - For ongoing multi-session projects, maintain `.ai/STATE.md` (strictly under 80 lines) containing:
