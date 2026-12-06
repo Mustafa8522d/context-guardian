@@ -48,7 +48,7 @@
 | :--- | :--- |
 | **Blind repo scanning** opens lockfiles, `node_modules`, and engine caches (`Intermediate`, `Library`, `.pio`, `target`). | `repo_map.py` outputs a compact (~300–800 token) symbol tree while ignoring heavy/generated paths, `.gitignore`, and `.cgignore`—plus `--changed` (`cg diff`) for active edits only. |
 | **Whole-file bloat** reads 800+ lines just to inspect or edit one function—or guesses signatures from fragments. | `read_symbol.py` surgically extracts the **complete** enclosing function, method, class, or struct (with doc-comments/decorators & exact line numbers) so accuracy stays 100%. |
-| **Verbose build & test dumps** flood context with ANSI codes, progress bars, and repeated warnings while pipes hide exit codes. | `trim_log.py -- <cmd>` strips ANSI noise, deduplicates warnings across files, keeps errors with ±3 context lines under a hard `--max-lines` cap, and preserves the real exit code. |
+| **Verbose build & test dumps** flood context with ANSI codes, progress bars, and repeated warnings while pipes hide exit codes. | `trim_log.py -- <cmd>` strips ANSI noise, deduplicates warnings across files, groups Python/Java/C++/Rust stack traces & compiler diagnostics intact (capped at 25 lines per trace), keeps ±3 context around errors, and preserves the real exit code. |
 | **Session context rot** causes long chats to forget architecture decisions or repeat failed approaches across domain switches. | `.ai/STATE.md` (<80 lines) tracks settled decisions, while `cg handoff` writes a structured `.ai/HANDOFF.md` for instant, clean chat resumption via `cg resume`. |
 
 ---
@@ -133,17 +133,17 @@ python scripts/trim_log.py --save-raw .ai/last_run.log -- pytest -vv
 
 ---
 
-## 📦 What's New in v1.1
+## 📦 What's New in v1.2
 
-<!-- TODO: add assets/banner-v1.1.png and uncomment:
+<!-- TODO: add assets/banner-v1.2.png and uncomment:
 <p align="center">
-  <img src="assets/banner-v1.1.png" alt="context-guardian v1.1 release banner" width="100%" />
+  <img src="assets/banner-v1.2.png" alt="context-guardian v1.2 release banner" width="100%" />
 </p>
 -->
 
 - **Surgical Symbol Reader (`scripts/read_symbol.py`)** — Python `ast` + string/comment/paren-aware brace balancing across C/C++ (Allman, destructors, C++14 digit separators), Rust lifetimes, React/TypeScript arrow functions & object return types, C#, Java, Go, Dart, and GDScript.
-- **Git-Diff Recon & Multi-Line Signatures (`scripts/repo_map.py`)** — `--changed` (`cg diff`) mode, anchored `.gitignore`/`.cgignore` inheritance across monorepo subdirectories, Allman + single-line C#/Java support, and wrapped multi-line C/C++/C#/Java signature detection.
-- **Stack-Trace-Aware Log Wrapper (`scripts/trim_log.py`)** — Direct `-- <command>` execution with `--save-raw`, real exit-code preservation, global warning deduplication across files, and block-aware Python/Java/C++/Rust stack-trace & diagnostic grouping (capped cleanly at first 10 + last 15 lines for deep traces).
+- **Git-Diff Recon & Multi-Line Signatures (`scripts/repo_map.py`)** — `--changed` (`cg diff`) mode, anchored `.gitignore`/`.cgignore` inheritance across monorepo subdirectories, Allman + single-line C#/Java support, and wrapped multi-line C/C++/C#/Java signature detection (with inline comment handling).
+- **Stack-Trace-Aware Log Wrapper (`scripts/trim_log.py`)** — Direct `-- <command>` execution with `--save-raw`, real exit-code preservation, global warning deduplication across files, and block-aware Python/Java/C++/Rust stack-trace & diagnostic grouping (capped cleanly at 25 lines per trace: first 10 + omission marker + last 14).
 
 <details>
 <summary>Supported languages &amp; repository layout</summary>

@@ -387,17 +387,43 @@ def is_ignored_file(name: str) -> bool:
     return ext in IGNORED_EXTS
 
 
+def _strip_inline_line_comment(line: str) -> str:
+    """Strip trailing `//...` comment outside quotes."""
+    quote: Optional[str] = None
+    i = 0
+    length = len(line)
+    while i < length:
+        ch = line[i]
+        if quote is not None:
+            if ch == "\\":
+                i += 2
+                continue
+            if ch == quote:
+                quote = None
+            i += 1
+            continue
+        if ch in ('"', "'"):
+            quote = ch
+            i += 1
+            continue
+        if ch == "/" and i + 1 < length and line[i + 1] == "/":
+            return line[:i]
+        i += 1
+    return line
+
+
 def _try_join_multiline_sig(
     file_lines: List[str], start_idx: int
 ) -> Optional[Tuple[str, int]]:
-    """Join up to 3 continuation lines for a wrapped C/C++/C#/Java signature.
+    """Join up to 7 continuation lines for a wrapped C/C++/C#/Java signature.
 
-    Returns (normalized_line, end_idx) if a balanced ')' is found and the line
-    does not look like a comment, control statement, or function call.
+    Strips inline trailing `//...` comments on each joined line and returns
+    (normalized_line, end_idx) if a balanced ')' is found and the line does not
+    look like a comment, control statement, or function call.
     """
-    first = file_lines[start_idx]
+    first = _strip_inline_line_comment(file_lines[start_idx])
     stripped = first.lstrip()
-    if not stripped or stripped.startswith(("//", "/*", "*", "#")):
+    if not stripped or stripped.startswith(("/*", "*", "#")):
         return None
     if "(" not in stripped or first.count("(") <= first.count(")"):
         return None
@@ -415,16 +441,16 @@ def _try_join_multiline_sig(
     close_count = first.count(")")
     end_idx = start_idx
 
-    for offset in range(1, 4):
+    for offset in range(1, 8):
         nxt_idx = start_idx + offset
         if nxt_idx >= len(file_lines):
             break
         nxt_raw = file_lines[nxt_idx]
         if len(nxt_raw) > 300:
             return None
-        nxt_s = nxt_raw.strip()
-        if not nxt_s or nxt_s.startswith("//"):
-            return None
+        nxt_s = _strip_inline_line_comment(nxt_raw).strip()
+        if not nxt_s:
+            continue
         parts.append(nxt_s)
         open_count += nxt_s.count("(")
         close_count += nxt_s.count(")")

@@ -80,7 +80,7 @@ TAIL_KEEP = 25
 CONTEXT_RADIUS = 3
 MAX_TRACE_BLOCK_LINES = 25
 TRACE_HEAD_KEEP = 10
-TRACE_TAIL_KEEP = 15
+TRACE_TAIL_KEEP = 14
 
 PY_TRACE_START_RE = re.compile(r"^\s*Traceback \(most recent call last\):\s*$")
 PY_TRACE_BRIDGE_RE = re.compile(
@@ -287,7 +287,7 @@ def group_trace_blocks(lines: List[str]) -> Tuple[List[str], int, Set[int]]:
     """Group multi-line stack traces and compiler diagnostics, capping any block >25 lines.
 
     Blocks exceeding MAX_TRACE_BLOCK_LINES (25) keep first 10 lines + 1 omission marker
-    + last 15 lines. Returns (updated_lines, extra_omitted_count, trace_line_indices).
+    + last 14 lines (= 25 lines exact). Returns (updated_lines, extra_omitted_count, trace_line_indices).
     """
     n = len(lines)
     out: List[str] = []

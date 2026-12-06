@@ -243,12 +243,23 @@ class TestRepoMap(unittest.TestCase):
                 "        amount,\n"
                 "        info.kind\n"
                 "    );\n"
+                "}\n\n"
+                "bool UCombatSystem::SpawnProjectile(\n"
+                "    int width, // in px\n"
+                "    int height, // in px\n"
+                "    float speed,\n"
+                "    float gravity,\n"
+                '    const char* endpoint = "https://example.com",\n'
+                "    bool bReplicate = true\n"
+                ")\n"
+                "{\n"
+                "    return true;\n"
                 "}\n",
                 encoding="utf-8",
             )
             self.assertEqual(
                 repo_map.extract_symbols(cpp_file),
-                ["fn GameActor::ApplyDamage:2"],
+                ["fn GameActor::ApplyDamage:2", "fn UCombatSystem::SpawnProjectile:17"],
             )
 
             cs_file = root / "OrderProcessor.cs"
@@ -396,9 +407,9 @@ class TestTrimLog(unittest.TestCase):
 
         processed, collapsed = trim_log.preprocess_lines(raw)
         grouped, trace_omitted, trace_indices = trim_log.group_trace_blocks(processed)
-        # 50 total lines in trace -> keep first 10 + 1 marker + last 15 => 25 omitted
-        self.assertEqual(trace_omitted, len(java_trace) - 25)
-        self.assertEqual(len(trace_indices), 26)
+        # 50 total lines in trace -> keep first 10 + 1 marker + last 14 = 25 exact lines (26 omitted)
+        self.assertEqual(trace_omitted, len(java_trace) - 24)
+        self.assertEqual(len(trace_indices), 25)
 
         kept, crit = trim_log.select_indices(grouped, max_lines=120, trace_indices=trace_indices)
         out = trim_log.render_output(grouped, kept, crit, collapsed + trace_omitted, max_lines=120)
@@ -406,7 +417,7 @@ class TestTrimLog(unittest.TestCase):
         self.assertIn("java.lang.RuntimeException: Request failed", joined)
         self.assertIn("Service.frame9(Service.java:109)", joined)
         self.assertNotIn("Service.frame20(Service.java:120)", joined)
-        self.assertIn("[... 25 stack/error lines omitted; see --save-raw log ...]", joined)
+        self.assertIn("[... 26 stack/error lines omitted; see --save-raw log ...]", joined)
         self.assertIn("Caused by: java.sql.SQLException: Connection refused", joined)
         self.assertIn("DbPool.connect(DbPool.java:55)", joined)
 
