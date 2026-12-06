@@ -429,6 +429,7 @@ def walk_tree(
     matcher: Optional[IgnoreMatcher] = None,
 ) -> Tuple[List[str], int, int, bool]:
     """Return (formatted_lines, shown_files, total_files_seen, truncated)."""
+    root = root.resolve()
     if matcher is None:
         matcher = IgnoreMatcher(root)
     lines: List[str] = [f"{root.name}/"]
@@ -537,6 +538,7 @@ def collect_changed_files(
 
     Returns None if not inside a git work tree, else (lines, shown, total).
     """
+    root = root.resolve()
     repo_top = get_git_root(root)
     if repo_top is None:
         return None

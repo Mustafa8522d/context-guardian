@@ -4,12 +4,16 @@
 from __future__ import annotations
 
 import io
+import os
+import shutil
+import stat
 import subprocess
 import sys
 import tempfile
 import unittest
-from contextlib import redirect_stderr, redirect_stdout
+from contextlib import contextmanager, redirect_stderr, redirect_stdout
 from pathlib import Path
+from typing import Iterator
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 SCRIPTS_DIR = REPO_ROOT / "scripts"
@@ -18,6 +22,24 @@ sys.path.insert(0, str(SCRIPTS_DIR))
 import read_symbol  # noqa: E402
 import repo_map  # noqa: E402
 import trim_log  # noqa: E402
+
+
+def _clear_readonly_and_retry(func, path: str, _exc) -> None:
+    os.chmod(path, stat.S_IWRITE)
+    func(path)
+
+
+@contextmanager
+def safe_tempdir() -> Iterator[Path]:
+    """Temporary directory helper that safely removes read-only .git files on Windows."""
+    tmp = tempfile.mkdtemp()
+    try:
+        yield Path(tmp)
+    finally:
+        if sys.version_info >= (3, 12):
+            shutil.rmtree(tmp, onexc=_clear_readonly_and_retry)
+        else:
+            shutil.rmtree(tmp, onerror=_clear_readonly_and_retry)
 
 
 class TestRepoMap(unittest.TestCase):
@@ -147,8 +169,8 @@ class TestRepoMap(unittest.TestCase):
             self.assertIn("  sub_unvisited/ ...", trunc_lines)
 
     def test_changed_flag_subdir_collision_and_cgignore_dir(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            top = Path(tmp)
+        with safe_tempdir() as top:
+            tmp = str(top)
             subprocess.run(["git", "init"], cwd=tmp, capture_output=True, check=True)
             subprocess.run(["git", "config", "user.email", "test@example.com"], cwd=tmp, capture_output=True, check=True)
             subprocess.run(["git", "config", "user.name", "Test"], cwd=tmp, capture_output=True, check=True)
