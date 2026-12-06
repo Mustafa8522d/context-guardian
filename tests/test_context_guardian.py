@@ -467,9 +467,15 @@ class TestReadSymbol(unittest.TestCase):
 
 
 class TestRepoInvariants(unittest.TestCase):
-    def test_install_sh_uses_lf_line_endings(self) -> None:
-        install_sh = REPO_ROOT / "install.sh"
-        self.assertNotIn(b"\r", install_sh.read_bytes(), "install.sh must contain LF line endings only")
+    def test_install_sh_and_python_scripts_use_lf_line_endings(self) -> None:
+        lf_files = [
+            REPO_ROOT / "install.sh",
+            *(REPO_ROOT / "scripts").glob("*.py"),
+        ]
+        for path in lf_files:
+            self.assertNotIn(
+                b"\r", path.read_bytes(), f"{path.name} must contain LF line endings only"
+            )
 
     def test_skill_md_stays_under_90_lines(self) -> None:
         skill_md = REPO_ROOT / "SKILL.md"
