@@ -60,6 +60,8 @@ foreach ($Target in $Targets) {
 Write-Host ""
 Write-Host "Quick commands:"
 Write-Host "  /context-guardian   Activate the full protocol"
+Write-Host "  cg init             Create .ai/ and exclude it via .git/info/exclude"
+Write-Host "  cg status           Check .ai/ memory health and estimate token savings"
 Write-Host "  cg map              Map repo + symbols with zero token bloat"
 Write-Host "  cg diff             Map only modified/untracked git files + symbols"
 Write-Host "  cg handoff          Generate .ai/HANDOFF.md for a clean chat switch"

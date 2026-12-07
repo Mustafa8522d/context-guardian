@@ -49,6 +49,8 @@ done
 echo ""
 echo "Quick commands:"
 echo "  /context-guardian   Activate the full protocol"
+echo "  cg init             Create .ai/ and exclude it via .git/info/exclude"
+echo "  cg status           Check .ai/ memory health and estimate token savings"
 echo "  cg map              Map repo + symbols with zero token bloat"
 echo "  cg diff             Map only modified/untracked git files + symbols"
 echo "  cg handoff          Generate .ai/HANDOFF.md for a clean chat switch"

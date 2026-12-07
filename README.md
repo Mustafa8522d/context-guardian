@@ -109,6 +109,8 @@ flowchart LR
 | Command | Action |
 | :--- | :--- |
 | `/context-guardian` | Activate the full protocol explicitly (also auto-triggers during multi-step coding, debugging, and refactoring). |
+| `cg init` | Create `.ai/` and exclude it locally via `.git/info/exclude` (never touches shared `.gitignore`) via `cg_doctor.py --init`. |
+| `cg status` | Inspect `.ai/STATE.md` & `.ai/HANDOFF.md` for stale file/symbol references and estimate token savings via `cg_doctor.py`. |
 | `cg map` | Map the repository and extract key symbols with line numbers via `repo_map.py`. |
 | `cg diff` | Map only modified, staged, and untracked `git` files with symbols (`--changed`). |
 | `cg state` | Update `.ai/STATE.md` (<80 lines) with active goal, edited files, and settled decisions. |
@@ -118,6 +120,12 @@ flowchart LR
 ### Standalone CLI
 
 ```bash
+# Initialize .ai/ workspace and locally exclude it via .git/info/exclude
+python scripts/cg_doctor.py --path . --init
+
+# Check .ai/ memory health (stale files/symbols) and estimate token savings
+python scripts/cg_doctor.py --path .
+
 # Full repository + symbol map
 python scripts/repo_map.py --path . --symbols
 
@@ -133,14 +141,16 @@ python scripts/trim_log.py --save-raw .ai/last_run.log -- pytest -vv
 
 ---
 
-## 📦 What's New in v1.2
+## 📦 What's New in v1.3
 
-<!-- TODO: add assets/banner-v1.2.png and uncomment:
+<!-- TODO: add assets/banner-v1.3.png and uncomment:
 <p align="center">
-  <img src="assets/banner-v1.2.png" alt="context-guardian v1.2 release banner" width="100%" />
+  <img src="assets/banner-v1.3.png" alt="context-guardian v1.3 release banner" width="100%" />
 </p>
 -->
 
+- **Workspace Doctor & Stale-Memory Detection (`scripts/cg_doctor.py`)** — `cg init` (`--init`) scaffolds `.ai/` and excludes it locally via `.git/info/exclude` without touching `.gitignore`; `cg status` (`--path .`, plus `--strict` & `--json`) catches stale file paths, renamed symbols, and oversized `.ai/STATE.md` files while estimating recon & log-trimming token savings.
+- **Opt-In `PreToolUse` Guard Hooks (`scripts/cg_guard_hook.py`)** — Stdlib-only hook auto-detecting Antigravity and Claude Code payloads to automatically block lockfiles, heavy/generated directories, minified bundles, and binary assets, with optional `--session-warn N` handoff reminders. Ready-to-use templates in `extras/antigravity-hooks.json`, `extras/claude-hooks.json`, and [references/hooks_guide.md](references/hooks_guide.md).
 - **Surgical Symbol Reader (`scripts/read_symbol.py`)** — Python `ast` + string/comment/paren-aware brace balancing across C/C++ (Allman, destructors, C++14 digit separators), Rust lifetimes, React/TypeScript arrow functions & object return types, C#, Java, Go, Dart, and GDScript.
 - **Git-Diff Recon & Multi-Line Signatures (`scripts/repo_map.py`)** — `--changed` (`cg diff`) mode, anchored `.gitignore`/`.cgignore` inheritance across monorepo subdirectories, Allman + single-line C#/Java support, and wrapped multi-line C/C++/C#/Java signature detection (with inline comment handling).
 - **Stack-Trace-Aware Log Wrapper (`scripts/trim_log.py`)** — Direct `-- <command>` execution with `--save-raw`, real exit-code preservation, global warning deduplication across files, and block-aware Python/Java/C++/Rust stack-trace & diagnostic grouping (capped cleanly at 25 lines per trace: first 10 + omission marker + last 14).
@@ -156,9 +166,15 @@ context-guardian/
 ├── scripts/
 │   ├── repo_map.py                  # Stdlib-only repo & symbol mapper (--changed, .gitignore/.cgignore)
 │   ├── read_symbol.py               # Stdlib-only surgical symbol extractor
-│   └── trim_log.py                  # Stdlib-only ANSI/noise log trimmer & command wrapper
+│   ├── trim_log.py                  # Stdlib-only ANSI/noise log trimmer & command wrapper
+│   ├── cg_doctor.py                 # Stdlib-only .ai/ init, stale-memory detector & token-savings report
+│   └── cg_guard_hook.py             # Stdlib-only PreToolUse guard hook (Antigravity & Claude Code)
+├── extras/
+│   ├── antigravity-hooks.json       # Opt-in Antigravity PreToolUse hook config template
+│   └── claude-hooks.json            # Opt-in Claude Code PreToolUse hook config template
 ├── references/
-│   └── handoff_template.md          # Structured .ai/HANDOFF.md template
+│   ├── handoff_template.md          # Structured .ai/HANDOFF.md template
+│   └── hooks_guide.md               # Setup guide for optional PreToolUse guard hooks
 ├── tests/
 │   └── test_context_guardian.py     # Cross-platform stdlib unittest suite
 ├── install.sh                       # macOS / Linux one-line installer & updater (LF)

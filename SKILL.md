@@ -1,6 +1,6 @@
 ---
 name: context-guardian
-description: Universal token, quota, and context-quality optimizer for all models and project types (games, web/mobile apps, embedded/hardware, scripts, docs). Activates automatically during multi-step coding, debugging, refactoring, architecture, or content sessions—and immediately on explicit `/context-guardian` or `cg` shorthand commands (`cg map`, `cg diff`, `cg state`, `cg handoff`, `cg resume`)—to prevent context bloat without losing accuracy or code quality.
+description: Universal token, quota, and context-quality optimizer for all models and project types (games, web/mobile apps, embedded/hardware, scripts, docs). Activates automatically during multi-step coding, debugging, refactoring, architecture, or content sessions—and immediately on explicit `/context-guardian` or `cg` shorthand commands (`cg init`, `cg status`, `cg map`, `cg diff`, `cg state`, `cg handoff`, `cg resume`)—to prevent context bloat without losing accuracy or code quality.
 ---
 
 # Context Guardian Protocol
@@ -11,6 +11,8 @@ Maximize answer accuracy while minimizing input token growth across every model 
 
 ## Quick Triggers (Shorthand Commands)
 Execute immediately when invoked—do not ask for confirmation:
+- `cg init` — Run `python "<skill_dir>/scripts/cg_doctor.py" --path . --init` to create `.ai/` and exclude it via `.git/info/exclude`.
+- `cg status` — Run `python "<skill_dir>/scripts/cg_doctor.py" --path .` to detect stale `.ai/STATE.md` / `.ai/HANDOFF.md` references and estimate token savings.
 - `cg map` — Run `python "<skill_dir>/scripts/repo_map.py" --path . --symbols` and orient on the repo.
 - `cg diff` — Run `python "<skill_dir>/scripts/repo_map.py" --path . --changed --symbols` to inspect only modified/untracked files.
 - `cg state` — Update `.ai/STATE.md` (<80 lines) with current goal, edited files, and decisions.
@@ -20,6 +22,7 @@ Execute immediately when invoked—do not ask for confirmation:
 ## 1. Zero-Token Recon First
 - At the start of a fresh session or unfamiliar task, run `python "<skill_dir>/scripts/repo_map.py" --symbols` (or `--changed --symbols` when resuming active edits) before manually listing directories or opening files.
 - Never open lockfiles, minified bundles, build artifacts, binaries, or engine intermediate folders (`node_modules`, `Intermediate`, `Saved`, `Library`, `.pio`, `dist`, `build`, `.venv`).
+- Optional: enforce read blocking automatically via `PreToolUse` guard hooks—see `<skill_dir>/references/hooks_guide.md`.
 
 ## 2. Surgical Reading (Zero Quality Loss)
 - Search by symbol or keyword (`grep` / code search) first, or extract a complete function/class directly via `python "<skill_dir>/scripts/read_symbol.py" <file> <Symbol>`, then read only targeted line ranges.
@@ -38,6 +41,7 @@ Execute immediately when invoked—do not ask for confirmation:
   3. Active files and their 1-line roles.
   4. Current status and next milestone.
 - Update `.ai/STATE.md` incrementally after major milestones—not on trivial tweaks. Read it first when resuming work.
+- Run `cg status` (`cg_doctor.py`) periodically to catch stale file paths or renamed symbols in `.ai/STATE.md` and `.ai/HANDOFF.md`.
 
 ## 5. Smart Handoff Before Context Rot
 Proactively trigger a clean handoff when ANY of the following occurs:
