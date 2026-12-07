@@ -1,0 +1,17 @@
+{
+  "context-guardian-guard": {
+    "enabled": true,
+    "PreToolUse": [
+      {
+        "matcher": "read_file|view_file",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python ~/.gemini/config/skills/context-guardian/scripts/cg_guard_hook.py",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}
