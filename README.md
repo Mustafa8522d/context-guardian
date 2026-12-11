@@ -170,11 +170,9 @@ python scripts/trim_log.py --save-raw .ai/last_run.log -- pytest -vv
 
 ## 📦 What's New in v2.0
 
-<!-- TODO: add assets/banner-v2.0.png and uncomment:
 <p align="center">
-  <img src="assets/banner-v2.0.png" alt="context-guardian v2.0 release banner" width="100%" />
+  <img src="assets/banner-v2.0.jpg" alt="context-guardian v2.0 release banner" width="100%" />
 </p>
--->
 
 - **Multi-Editor Installers & Rule Templates (`install.sh` / `install.ps1` + `extras/`)** — Added opt-in flags `--codex`, `--cursor`, `--windsurf`, `--project` / `--project-dir`, `--all-agents`, and `--dry-run` (keeping default Claude + Gemini auto-detection unchanged), plus ready-to-use rule templates in `extras/cursor-rule.mdc`, `extras/windsurf-rule.md`, and `extras/agents-snippet.md`.
 - **Workspace Doctor & Stale-Memory Detection (`scripts/cg_doctor.py`)** — `cg init` (`--init`) scaffolds `.ai/` and excludes it locally via `.git/info/exclude` without touching `.gitignore`; `cg status` (`--path .`, plus `--strict` & `--json`) catches stale file paths, renamed symbols, and oversized `.ai/STATE.md` files while estimating recon & log-trimming token savings.
