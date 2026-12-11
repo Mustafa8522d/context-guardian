@@ -26,11 +26,9 @@
   <a href="https://ko-fi.com/mustafa57586"><img src="https://img.shields.io/badge/Support-Ko--fi-FF5E5B?style=flat&logo=ko-fi&logoColor=white&labelColor=0b1215" alt="Support on Ko-fi" /></a>
 </p>
 
-<!-- TODO: add assets/how-it-works.png and uncomment:
 <p>
-  <img src="assets/how-it-works.png" alt="How context-guardian works" width="100%" />
+  <img src="assets/how-it-works.jpg" alt="How context-guardian works" width="100%" />
 </p>
--->
 
 </div>
 
