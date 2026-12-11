@@ -1329,7 +1329,7 @@ class TestInstallersAndRuleTemplates(unittest.TestCase):
             self.assertNotIn(".codeium\\windsurf\\skills\\context-guardian", p_proj.stdout)
 
             # Relative -ProjectDir after Set-Location must resolve against PowerShell CWD, not .NET startup dir
-            sub = proj / "nested"
+            sub = (proj / "nested").resolve()
             sub.mkdir()
             rel_cmd = f"Set-Location '{proj}'; & '{install_ps1}' -ProjectDir nested -DryRun"
             p_rel = subprocess.run(
@@ -1340,7 +1340,8 @@ class TestInstallersAndRuleTemplates(unittest.TestCase):
                 check=False,
             )
             self.assertEqual(p_rel.returncode, 0, p_rel.stderr)
-            self.assertIn(str(sub / ".agents" / "skills" / "context-guardian"), p_rel.stdout)
+            expected_nested = str(sub / ".agents" / "skills" / "context-guardian").lower()
+            self.assertIn(expected_nested, p_rel.stdout.lower())
 
             # Unknown flag fails cleanly
             p_bad = subprocess.run(
