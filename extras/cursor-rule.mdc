@@ -1,0 +1,25 @@
+---
+description: Universal token, quota, and context-quality optimizer (context-guardian). Use on multi-step coding, debugging, refactoring, or architecture tasks and on `cg` shorthand commands (`cg map`, `cg diff`, `cg state`, `cg handoff`, `cg resume`, `cg init`, `cg status`).
+alwaysApply: false
+---
+
+# Context Guardian (Cursor Rule)
+
+Maximize answer accuracy while minimizing input token growth. **Never trade correctness for brevity.**
+
+> **Skill directory:** `<skill_dir>` *(for manual copies, replace with `~/.cursor/skills/context-guardian` globally or `.agents/skills/context-guardian` per project).*
+
+## Shorthand Commands (Run Immediately)
+- `cg map` — `python "<skill_dir>/scripts/repo_map.py" --path . --symbols`
+- `cg diff` — `python "<skill_dir>/scripts/repo_map.py" --path . --changed --symbols`
+- `cg init` — `python "<skill_dir>/scripts/cg_doctor.py" --path . --init`
+- `cg status` — `python "<skill_dir>/scripts/cg_doctor.py" --path .`
+- `cg state` — Update `.ai/STATE.md` (<80 lines) with architecture, decisions, active files, and next milestone.
+- `cg handoff` — Write `.ai/HANDOFF.md` using `<skill_dir>/references/handoff_template.md`.
+- `cg resume` — Read `.ai/HANDOFF.md` (and `.ai/STATE.md` if present) and continue immediately.
+
+## Core Invariants
+1. **Zero-Token Recon:** Map the repo with `repo_map.py --symbols` (or `--changed --symbols`) before browsing directories. Never open lockfiles, minified bundles, binaries, or build caches (`node_modules`, `dist`, `build`, `.venv`, `Intermediate`, `Library`, `.pio`, `target`).
+2. **Surgical Reading (0% Quality Loss):** Search by symbol first or extract complete functions/classes with `python "<skill_dir>/scripts/read_symbol.py" <file> <Symbol>`. Always read the full enclosing unit and type definitions before editing. Skip re-reading unchanged files only while still verbatim in recent context.
+3. **Noise-Free Logs:** Run noisy builds/tests via `python "<skill_dir>/scripts/trim_log.py" --save-raw .ai/last_run.log -- <command>` so only errors, stack traces, and summaries enter context while preserving the real exit code.
+4. **Clean Handoffs:** Trigger `cg handoff` after finishing a milestone, switching domains, or when a session grows heavy (12+ turns).

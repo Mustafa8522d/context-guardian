@@ -69,7 +69,31 @@ Auto-detects `~/.claude` and `~/.gemini` (installs to both if neither exists). *
 **Requirement:** Python 3.8+ (standard library only — zero `pip` dependencies).
 
 <details>
-<summary>Manual <code>git clone</code> installation (Antigravity / Gemini, Claude Code, or Per-Project)</summary>
+<summary>Multi-editor flags (Codex, Cursor, Windsurf, Per-Project, or All Agents)</summary>
+
+**macOS / Linux:**
+```bash
+# Install for Antigravity, Claude Code, Codex, Cursor, and Windsurf
+curl -fsSL https://raw.githubusercontent.com/Mustafa8522d/context-guardian/main/install.sh | bash -s -- --all-agents
+
+# Target specific editors or current project (also copies Cursor/Windsurf rules & runs cg init)
+curl -fsSL https://raw.githubusercontent.com/Mustafa8522d/context-guardian/main/install.sh | bash -s -- --codex
+curl -fsSL https://raw.githubusercontent.com/Mustafa8522d/context-guardian/main/install.sh | bash -s -- --project --cursor --windsurf
+```
+
+**Windows (PowerShell):**
+```powershell
+# Install for all supported agents (supports -AllAgents / --all-agents, -Codex, -Cursor, -Windsurf, -Project, -DryRun)
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/Mustafa8522d/context-guardian/main/install.ps1))) -AllAgents
+
+# Per-project workspace + Cursor & Windsurf rule files
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/Mustafa8522d/context-guardian/main/install.ps1))) -Project -Cursor -Windsurf
+```
+
+</details>
+
+<details>
+<summary>Manual <code>git clone</code> installation (Antigravity / Gemini, Claude Code, Codex, or Per-Project)</summary>
 
 ```bash
 # Antigravity / Gemini (Global)
@@ -77,6 +101,9 @@ git clone --depth 1 https://github.com/Mustafa8522d/context-guardian.git ~/.gemi
 
 # Claude Code (Global)
 git clone --depth 1 https://github.com/Mustafa8522d/context-guardian.git ~/.claude/skills/context-guardian
+
+# Codex (Global)
+git clone --depth 1 https://github.com/Mustafa8522d/context-guardian.git ~/.codex/skills/context-guardian
 
 # Per-project workspace
 git clone --depth 1 https://github.com/Mustafa8522d/context-guardian.git .agents/skills/context-guardian
@@ -141,16 +168,17 @@ python scripts/trim_log.py --save-raw .ai/last_run.log -- pytest -vv
 
 ---
 
-## 📦 What's New in v1.3
+## 📦 What's New in v2.0
 
-<!-- TODO: add assets/banner-v1.3.png and uncomment:
+<!-- TODO: add assets/banner-v2.0.png and uncomment:
 <p align="center">
-  <img src="assets/banner-v1.3.png" alt="context-guardian v1.3 release banner" width="100%" />
+  <img src="assets/banner-v2.0.png" alt="context-guardian v2.0 release banner" width="100%" />
 </p>
 -->
 
+- **Multi-Editor Installers & Rule Templates (`install.sh` / `install.ps1` + `extras/`)** — Added opt-in flags `--codex`, `--cursor`, `--windsurf`, `--project` / `--project-dir`, `--all-agents`, and `--dry-run` (keeping default Claude + Gemini auto-detection unchanged), plus ready-to-use rule templates in `extras/cursor-rule.mdc`, `extras/windsurf-rule.md`, and `extras/agents-snippet.md`.
 - **Workspace Doctor & Stale-Memory Detection (`scripts/cg_doctor.py`)** — `cg init` (`--init`) scaffolds `.ai/` and excludes it locally via `.git/info/exclude` without touching `.gitignore`; `cg status` (`--path .`, plus `--strict` & `--json`) catches stale file paths, renamed symbols, and oversized `.ai/STATE.md` files while estimating recon & log-trimming token savings.
-- **Opt-In `PreToolUse` Guard Hooks (`scripts/cg_guard_hook.py`)** — Stdlib-only hook auto-detecting Antigravity and Claude Code payloads to automatically block lockfiles, heavy/generated directories, minified bundles, and binary assets, with optional `--session-warn N` handoff reminders. Ready-to-use templates in `extras/antigravity-hooks.json`, `extras/claude-hooks.json`, and [references/hooks_guide.md](references/hooks_guide.md).
+- **Opt-In `PreToolUse` Guard Hooks (`scripts/cg_guard_hook.py`)** — Stdlib-only hook auto-detecting Antigravity and Claude Code payloads to automatically block lockfiles, heavy/generated directories, minified bundles, and binary assets (while allowing multimodal images/PDFs by default), with optional `--session-warn N` handoff reminders. Ready-to-use templates in `extras/antigravity-hooks.json`, `extras/claude-hooks.json`, and [references/hooks_guide.md](references/hooks_guide.md).
 - **Surgical Symbol Reader (`scripts/read_symbol.py`)** — Python `ast` + string/comment/paren-aware brace balancing across C/C++ (Allman, destructors, C++14 digit separators), Rust lifetimes, React/TypeScript arrow functions & object return types, C#, Java, Go, Dart, and GDScript.
 - **Git-Diff Recon & Multi-Line Signatures (`scripts/repo_map.py`)** — `--changed` (`cg diff`) mode, anchored `.gitignore`/`.cgignore` inheritance across monorepo subdirectories, Allman + single-line C#/Java support, and wrapped multi-line C/C++/C#/Java signature detection (with inline comment handling).
 - **Stack-Trace-Aware Log Wrapper (`scripts/trim_log.py`)** — Direct `-- <command>` execution with `--save-raw`, real exit-code preservation, global warning deduplication across files, and block-aware Python/Java/C++/Rust stack-trace & diagnostic grouping (capped cleanly at 25 lines per trace: first 10 + omission marker + last 14).
@@ -171,14 +199,17 @@ context-guardian/
 │   └── cg_guard_hook.py             # Stdlib-only PreToolUse guard hook (Antigravity & Claude Code)
 ├── extras/
 │   ├── antigravity-hooks.json       # Opt-in Antigravity PreToolUse hook config template
-│   └── claude-hooks.json            # Opt-in Claude Code PreToolUse hook config template
+│   ├── claude-hooks.json            # Opt-in Claude Code PreToolUse hook config template
+│   ├── cursor-rule.mdc              # Cursor rule template (.cursor/rules/context-guardian.mdc)
+│   ├── windsurf-rule.md             # Windsurf rule template (.windsurf/rules/context-guardian.md)
+│   └── agents-snippet.md            # Drop-in AGENTS.md snippet (Codex / multi-agent repos)
 ├── references/
 │   ├── handoff_template.md          # Structured .ai/HANDOFF.md template
 │   └── hooks_guide.md               # Setup guide for optional PreToolUse guard hooks
 ├── tests/
 │   └── test_context_guardian.py     # Cross-platform stdlib unittest suite
-├── install.sh                       # macOS / Linux one-line installer & updater (LF)
-├── install.ps1                      # Windows PowerShell one-line installer & updater
+├── install.sh                       # macOS / Linux multi-editor installer & updater (LF)
+├── install.ps1                      # Windows PowerShell multi-editor installer & updater
 ├── .github/workflows/tests.yml      # Cross-platform CI matrix (Ubuntu, Windows, macOS)
 └── LICENSE                          # MIT
 ```

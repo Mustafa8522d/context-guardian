@@ -1158,6 +1158,201 @@ class TestCgGuardHook(unittest.TestCase):
             self.assertEqual(list(loaded.keys())[-2:], ["aaa", "zzz-newest"])
 
 
+class TestInstallersAndRuleTemplates(unittest.TestCase):
+    def test_multi_editor_rule_templates_exist_and_reference_core_scripts(self) -> None:
+        cursor_rule = REPO_ROOT / "extras" / "cursor-rule.mdc"
+        windsurf_rule = REPO_ROOT / "extras" / "windsurf-rule.md"
+        agents_snippet = REPO_ROOT / "extras" / "agents-snippet.md"
+
+        self.assertTrue(cursor_rule.is_file(), "extras/cursor-rule.mdc missing")
+        cursor_txt = cursor_rule.read_text(encoding="utf-8")
+        self.assertTrue(cursor_txt.startswith("---\n"), "cursor-rule.mdc must have YAML frontmatter")
+        self.assertIn("description:", cursor_txt)
+
+        for path in (cursor_rule, windsurf_rule, agents_snippet):
+            self.assertTrue(path.is_file(), f"{path.name} missing")
+            content = path.read_text(encoding="utf-8")
+            for script_name in ("repo_map.py", "read_symbol.py", "trim_log.py", "cg_doctor.py"):
+                self.assertIn(script_name, content, f"{path.name} missing {script_name}")
+            self.assertIn("<skill_dir>", content)
+
+    def test_install_sh_flags_and_dry_run(self) -> None:
+        install_sh = REPO_ROOT / "install.sh"
+        sh_text = install_sh.read_text(encoding="utf-8")
+        for flag in ("--codex", "--cursor", "--windsurf", "--project", "--project-dir", "--all-agents", "--dry-run"):
+            self.assertIn(flag, sh_text)
+
+        bash_bin = shutil.which("bash")
+        if os.name == "nt" or not bash_bin:
+            return
+
+        # Syntax check
+        chk = subprocess.run([bash_bin, "-n", str(install_sh)], capture_output=True, text=True, check=False)
+        self.assertEqual(chk.returncode, 0, chk.stderr)
+
+        with safe_tempdir() as fake_home:
+            proj = fake_home / "myproj"
+            proj.mkdir()
+            env = {**os.environ, "HOME": str(fake_home)}
+
+            # Default with neither ~/.claude nor ~/.gemini -> targets both
+            p_def = subprocess.run(
+                [bash_bin, str(install_sh), "--dry-run"],
+                env=env,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(p_def.returncode, 0, p_def.stderr)
+            self.assertIn(".claude/skills/context-guardian", p_def.stdout)
+            self.assertIn(".gemini/config/skills/context-guardian", p_def.stdout)
+            self.assertFalse((fake_home / ".claude").exists())
+
+            # --all-agents targets all 5 agent homes
+            p_all = subprocess.run(
+                [bash_bin, str(install_sh), "--all-agents", "--dry-run"],
+                env=env,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(p_all.returncode, 0, p_all.stderr)
+            for marker in (".claude/", ".gemini/", ".codex/", ".cursor/", ".codeium/windsurf/"):
+                self.assertIn(marker, p_all.stdout)
+
+            # --project-dir + --cursor + --windsurf plans project skill + both rules + cg_doctor init (without touching global homes)
+            p_proj = subprocess.run(
+                [bash_bin, str(install_sh), "--project-dir", str(proj), "--cursor", "--windsurf", "--dry-run"],
+                env=env,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(p_proj.returncode, 0, p_proj.stderr)
+            self.assertIn(".agents/skills/context-guardian", p_proj.stdout)
+            self.assertIn(".cursor/rules/context-guardian.mdc", p_proj.stdout)
+            self.assertIn(".windsurf/rules/context-guardian.md", p_proj.stdout)
+            self.assertIn("cg_doctor.py", p_proj.stdout)
+            self.assertNotIn(".cursor/skills/context-guardian", p_proj.stdout)
+            self.assertNotIn(".codeium/windsurf/skills/context-guardian", p_proj.stdout)
+
+            # Unknown flag exits 1
+            p_bad = subprocess.run(
+                [bash_bin, str(install_sh), "--unknown-flag"],
+                env=env,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertNotEqual(p_bad.returncode, 0)
+
+    def test_install_ps1_flags_ast_and_dry_run(self) -> None:
+        install_ps1 = REPO_ROOT / "install.ps1"
+        ps1_text = install_ps1.read_text(encoding="utf-8")
+        for flag in ("--codex", "--cursor", "--windsurf", "--project", "--project-dir", "--all-agents", "--dry-run"):
+            self.assertIn(flag, ps1_text)
+
+        ps_bin = shutil.which("powershell")
+        if os.name != "nt" or not ps_bin:
+            return
+
+        # AST syntax check
+        ast_cmd = (
+            "$t=$null;$e=$null;"
+            f"[void][System.Management.Automation.Language.Parser]::ParseFile('{install_ps1}',[ref]$t,[ref]$e);"
+            "if($e.Count -gt 0){$e|ForEach-Object{Write-Error $_.ToString()};exit 1}"
+        )
+        chk = subprocess.run(
+            [ps_bin, "-NoProfile", "-Command", ast_cmd],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(chk.returncode, 0, chk.stderr)
+
+        with safe_tempdir() as fake_home:
+            proj = fake_home / "myproj"
+            proj.mkdir()
+            env = {**os.environ, "CG_HOME": str(fake_home)}
+
+            # Default auto-detect when neither exists -> both Claude and Gemini
+            p_def = subprocess.run(
+                [ps_bin, "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(install_ps1), "--dry-run"],
+                env=env,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(p_def.returncode, 0, p_def.stderr)
+            self.assertIn(".claude\\skills\\context-guardian", p_def.stdout)
+            self.assertIn(".gemini\\config\\skills\\context-guardian", p_def.stdout)
+            self.assertFalse((fake_home / ".claude").exists())
+
+            # --all-agents via POSIX flag
+            p_all = subprocess.run(
+                [ps_bin, "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(install_ps1), "--all-agents", "--dry-run"],
+                env=env,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(p_all.returncode, 0, p_all.stderr)
+            for marker in (".claude\\", ".gemini\\", ".codex\\", ".cursor\\", ".codeium\\windsurf\\"):
+                self.assertIn(marker, p_all.stdout)
+
+            # Native PowerShell switches: -ProjectDir + -Cursor + -Windsurf + -DryRun
+            p_proj = subprocess.run(
+                [
+                    ps_bin,
+                    "-NoProfile",
+                    "-ExecutionPolicy",
+                    "Bypass",
+                    "-File",
+                    str(install_ps1),
+                    "-ProjectDir",
+                    str(proj),
+                    "-Cursor",
+                    "-Windsurf",
+                    "-DryRun",
+                ],
+                env=env,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(p_proj.returncode, 0, p_proj.stderr)
+            self.assertIn(".agents\\skills\\context-guardian", p_proj.stdout)
+            self.assertIn(".cursor\\rules\\context-guardian.mdc", p_proj.stdout)
+            self.assertIn(".windsurf\\rules\\context-guardian.md", p_proj.stdout)
+            self.assertIn("cg_doctor.py", p_proj.stdout)
+            self.assertNotIn(".cursor\\skills\\context-guardian", p_proj.stdout)
+            self.assertNotIn(".codeium\\windsurf\\skills\\context-guardian", p_proj.stdout)
+
+            # Relative -ProjectDir after Set-Location must resolve against PowerShell CWD, not .NET startup dir
+            sub = proj / "nested"
+            sub.mkdir()
+            rel_cmd = f"Set-Location '{proj}'; & '{install_ps1}' -ProjectDir nested -DryRun"
+            p_rel = subprocess.run(
+                [ps_bin, "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", rel_cmd],
+                env=env,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(p_rel.returncode, 0, p_rel.stderr)
+            self.assertIn(str(sub / ".agents" / "skills" / "context-guardian"), p_rel.stdout)
+
+            # Unknown flag fails cleanly
+            p_bad = subprocess.run(
+                [ps_bin, "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(install_ps1), "--unknown-flag"],
+                env=env,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertNotEqual(p_bad.returncode, 0)
+
+
 class TestRepoInvariants(unittest.TestCase):
     def test_install_sh_and_python_scripts_use_lf_line_endings(self) -> None:
         script_files = list((REPO_ROOT / "scripts").glob("*.py"))
