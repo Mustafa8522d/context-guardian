@@ -226,12 +226,12 @@ if ($Project) {
 
 Write-Host ""
 if ($DryRun) {
-    Write-Host "Dry run complete (no files were modified)." -ForegroundColor Cyan
+    Write-Host "Dry run complete (no files modified)." -ForegroundColor Cyan
+    Write-Host "Targets:"
 }
 else {
-    Write-Host "context-guardian is ready!" -ForegroundColor Green
+    Write-Host "Installed to:" -ForegroundColor Green
 }
-Write-Host "Targets:"
 foreach ($Target in $Targets) {
     Write-Host "  - $Target"
 }

@@ -210,11 +210,11 @@ fi
 
 echo ""
 if [ "$OPT_DRY_RUN" -eq 1 ]; then
-  echo "Dry run complete (no files were modified)."
+  echo "Dry run complete (no files modified)."
+  echo "Targets:"
 else
-  echo "context-guardian is ready!"
+  echo "Installed to:"
 fi
-echo "Targets:"
 for target in "${TARGETS[@]}"; do
   echo "  - $target"
 done

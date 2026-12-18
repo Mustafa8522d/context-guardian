@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Optional PreToolUse guard hook for context-guardian (Antigravity & Claude Code).
 
-Standard library only (Python 3.8+). Reads a JSON hook payload from stdin,
+Standard library only (Python 3.10+). Reads a JSON hook payload from stdin,
 auto-detects Antigravity vs Claude Code protocol, blocks wasteful reads of
 lockfiles, heavy generated/vendor directories, minified assets, and binary
 files, and always exits 0 (failing open on empty or invalid stdin so it never
@@ -124,7 +124,7 @@ def configure_stdio() -> None:
         if stream is not None and hasattr(stream, "reconfigure"):
             try:
                 stream.reconfigure(encoding="utf-8", errors="replace")
-            except Exception:
+            except (OSError, ValueError, AttributeError):
                 pass
 
 
@@ -386,7 +386,8 @@ def main(argv: Optional[List[str]] = None) -> int:
 
     try:
         raw_input = sys.stdin.read()
-    except Exception:
+    except (OSError, UnicodeDecodeError, ValueError):
+        # Fail-open so hook I/O errors never block an agent tool call
         print("{}")
         return 0
 

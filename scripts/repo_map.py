@@ -371,7 +371,7 @@ def configure_stdio() -> None:
     if hasattr(sys.stdout, "reconfigure"):
         try:
             sys.stdout.reconfigure(encoding="utf-8", errors="replace")
-        except Exception:
+        except (OSError, ValueError, AttributeError):
             pass
 
 

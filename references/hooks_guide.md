@@ -73,7 +73,7 @@ Merge the `"hooks"` block from `extras/claude-hooks.json` into `~/.claude/settin
 
 ## Optional Session-Length Reminders (`--session-warn`)
 
-Append `--session-warn 25` to the hook command to print a gentle reminder on `stderr` every 25 allowed reads per session (state is tracked in `<cwd>/.ai/.hook_state.json` only when `<cwd>/.ai/` already exists—e.g., after `cg init`—so uninitialized repos never get untracked `.ai/` folders):
+Append `--session-warn 25` to the hook command to print a reminder on `stderr` every 25 allowed reads per session (state is tracked in `<cwd>/.ai/.hook_state.json` only when `<cwd>/.ai/` already exists, e.g., after `cg init`, so uninitialized repos do not get untracked `.ai/` folders):
 
 ```json
 "command": "python ~/.gemini/config/skills/context-guardian/scripts/cg_guard_hook.py --session-warn 25"

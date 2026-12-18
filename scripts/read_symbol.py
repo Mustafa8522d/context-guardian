@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Surgical symbol extractor for complete function/class/struct/method reads.
+"""Symbol extractor for complete function, class, struct, and method definitions.
 
 Standard library only. Given a file path and a symbol name (e.g., `Tick`,
 `GameActor::Tick`, `~GameActor`, or `IgnoreMatcher.is_ignored`), extracts the
@@ -54,7 +54,7 @@ def configure_stdio() -> None:
     if hasattr(sys.stdout, "reconfigure"):
         try:
             sys.stdout.reconfigure(encoding="utf-8", errors="replace")
-        except Exception:
+        except (OSError, ValueError, AttributeError):
             pass
 
 
@@ -500,7 +500,7 @@ def format_span(
 
 def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Surgically read a complete function, method, class, or struct by symbol name."
+        description="Extract a complete function, method, class, or struct by symbol name."
     )
     parser.add_argument("file", help="Path to the source file.")
     parser.add_argument(
