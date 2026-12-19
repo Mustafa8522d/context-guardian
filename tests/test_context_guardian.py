@@ -1408,7 +1408,7 @@ class TestRepoInvariants(unittest.TestCase):
 
     def test_readme_assets_and_license_exist(self) -> None:
         self.assertTrue((REPO_ROOT / "LICENSE").is_file(), "LICENSE missing at repo root")
-        self.assertTrue((REPO_ROOT / "assets" / "demo.png").is_file(), "assets/demo.png missing")
+        self.assertTrue((REPO_ROOT / "assets" / "demo.svg").is_file(), "assets/demo.svg missing")
 
 
 if __name__ == "__main__":

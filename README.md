@@ -7,7 +7,7 @@
 
 An agent skill and zero-dependency Python CLI toolkit that keeps coding-agent context small. It maps repositories with line-numbered symbols, extracts single functions or classes by name, trims compiler and test logs while preserving exit codes, and checks `.ai/` session notes for stale paths or symbols.
 
-![Terminal output of context-guardian scripts](assets/demo.png)
+![Terminal output: cg_doctor.py reporting recon savings, then read_symbol.py extracting is_critical_line from trim_log.py](assets/demo.svg)
 
 ## Why
 
@@ -18,7 +18,7 @@ An agent skill and zero-dependency Python CLI toolkit that keeps coding-agent co
 | Dumps verbose build and test output into chat, and shell pipes hide the original exit code. | `trim_log.py -- <cmd>` strips ANSI escapes, collapses repeated warnings, keeps stack traces (up to 25 lines per trace) and ±3 error lines, saves raw output with `--save-raw`, and exits with the command's real code. |
 | Loses track of decisions across long chats or reads outdated notes in a fresh session. | `.ai/STATE.md` (kept under 80 lines) and `.ai/HANDOFF.md` carry state between chats, while `cg_doctor.py` checks referenced files and symbols against the working tree. |
 
-Measured on this repository itself (`python scripts/cg_doctor.py --path .`): `repo_map.py --symbols` maps 23 files (214 KB of source, ~54,900 estimated tokens) into 1.8 KB (~450 tokens). Reading `is_critical_line` via `read_symbol.py` returns 6 lines instead of all 558 lines of `scripts/trim_log.py`.
+Measured on this repository with `python scripts/cg_doctor.py --path .`: the `repo_map.py --symbols` map covers 25 files (218.9 KB) in 1.9 KB, about 55,556 estimated tokens saved (99.2%). Reading `is_critical_line` with `read_symbol.py` returns 6 lines instead of all 550 lines of `scripts/trim_log.py`.
 
 ## Install
 
@@ -115,25 +115,8 @@ git clone --depth 1 --branch v2.0 https://github.com/Mustafa8522d/context-guardi
 
 ### Standalone CLI
 
-Extract a single function with exact line numbers:
-
 ```bash
 python scripts/read_symbol.py scripts/trim_log.py is_critical_line
-```
-
-Output:
-```text
-# scripts/trim_log.py:132-137 (is_critical_line)
-132: def is_critical_line(line: str) -> bool:
-133:     if not CRITICAL_RE.search(line):
-134:         return False
-135:     if BENIGN_CRITICAL_RE.search(line) and not REAL_ERROR_RE.search(line):
-136:         return False
-137:     return True
-```
-
-Other CLI commands:
-```bash
 python scripts/cg_doctor.py --path . --init
 python scripts/cg_doctor.py --path .
 python scripts/repo_map.py --path . --symbols
