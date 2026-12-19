@@ -23,6 +23,7 @@ CHAR_WIDTH = 8.4  # approximate advance of a 14px monospace glyph
 PAD = 24
 
 BG = "#0d1117"
+BORDER = "#30363d"
 FG = "#c9d1d9"
 PROMPT = "#7ee787"
 DIM = "#8b949e"
@@ -64,7 +65,7 @@ def render(lines: list[tuple[str, str]]) -> str:
         f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" '
         f'viewBox="0 0 {width} {height}" role="img" '
         'aria-label="Terminal output of cg_doctor.py and read_symbol.py">',
-        f'<rect width="{width}" height="{height}" rx="8" fill="{BG}"/>',
+        f'<rect x="0.5" y="0.5" width="{width - 1}" height="{height - 1}" rx="8" fill="{BG}" stroke="{BORDER}"/>',
         '<text font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" '
         f'font-size="{FONT_SIZE}" xml:space="preserve">',
     ]

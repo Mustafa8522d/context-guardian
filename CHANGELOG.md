@@ -5,8 +5,9 @@ All notable changes to `context-guardian` are documented here. Starting after `v
 ## Unreleased
 
 - Narrowed broad `except Exception` handlers in the scripts to specific exception types (e.g. `OSError`, `ValueError`, `UnicodeDecodeError`); the guard hook still fails open on stdin errors.
-- Rewrote README.md and SKILL.md in plainer language and pinned installer URLs to the `v2.0` tag.
+- Restructured `README.md` (install command and real demo on the first screen, before/after comparison, 4-step workflow, supported-agents table, update/uninstall instructions, and key-files table) and tightened `SKILL.md`.
 - Replaced the old `assets/demo.png` screenshot with `assets/demo.svg`, rendered from real command output by `assets/render_demo.py`, and removed unused images.
+- Added `SECURITY.md`, `CONTRIBUTING.md`, `AGENTS.md`, and GitHub PR and bug-report templates.
 
 ## v2.0
 

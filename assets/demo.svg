@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="711" height="408" viewBox="0 0 711 408" role="img" aria-label="Terminal output of cg_doctor.py and read_symbol.py">
-<rect width="711" height="408" rx="8" fill="#0d1117"/>
+<rect x="0.5" y="0.5" width="710" height="407" rx="8" fill="#0d1117" stroke="#30363d"/>
 <text font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="14" xml:space="preserve">
 <tspan x="24" y="38" fill="#7ee787">$ python scripts/cg_doctor.py --path .</tspan>
 <tspan x="24" y="58" fill="#8b949e">[context-guardian doctor] context-guardian</tspan>
@@ -7,7 +7,7 @@
 <tspan x="24" y="98" fill="#c9d1d9">  No .ai/STATE.md or .ai/HANDOFF.md found yet.</tspan>
 <tspan x="24" y="118" fill="#c9d1d9">Git ignore (.ai/): ignored</tspan>
 <tspan x="24" y="138" fill="#c9d1d9">Token savings (est.):</tspan>
-<tspan x="24" y="158" fill="#c9d1d9">  Recon map: 25 files, 218.9 KB -&gt; 1.9 KB (~55,556 tokens saved, 99.2%)</tspan>
+<tspan x="24" y="158" fill="#c9d1d9">  Recon map: 30 files, 231.2 KB -&gt; 2.0 KB (~58,692 tokens saved, 99.1%)</tspan>
 <tspan x="24" y="178" fill="#c9d1d9">  Last run log: none (.ai/last_run.log not found)</tspan>
 <tspan x="24" y="198" fill="#c9d1d9">Status: OK</tspan>
 <tspan x="24" y="218" fill="#c9d1d9"></tspan>
