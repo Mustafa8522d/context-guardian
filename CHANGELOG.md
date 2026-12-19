@@ -2,7 +2,7 @@
 
 All notable changes to `context-guardian` are documented here. Starting after `v2.0`, releases use `vX.Y.Z` tags.
 
-## Unreleased
+## v2.1.0
 
 - Narrowed broad `except Exception` handlers in the scripts to specific exception types (e.g. `OSError`, `ValueError`, `UnicodeDecodeError`); the guard hook still fails open on stdin errors.
 - Restructured `README.md` (install command and real demo on the first screen, before/after comparison, 4-step workflow, supported-agents table, update/uninstall instructions, and key-files table) and tightened `SKILL.md`.

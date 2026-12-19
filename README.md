@@ -11,12 +11,12 @@
 
 ```bash
 # macOS / Linux (see Install below to inspect the script first or target other editors)
-curl -fsSL https://raw.githubusercontent.com/Mustafa8522d/context-guardian/v2.0/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/Mustafa8522d/context-guardian/v2.1.0/install.sh | bash
 ```
 
 ```powershell
 # Windows (PowerShell)
-irm https://raw.githubusercontent.com/Mustafa8522d/context-guardian/v2.0/install.ps1 | iex
+irm https://raw.githubusercontent.com/Mustafa8522d/context-guardian/v2.1.0/install.ps1 | iex
 ```
 
 ![Terminal output: cg_doctor.py reporting recon savings, then read_symbol.py extracting is_critical_line from trim_log.py](assets/demo.svg)
@@ -30,7 +30,7 @@ irm https://raw.githubusercontent.com/Mustafa8522d/context-guardian/v2.0/install
 | Dumps verbose build and test output into chat, while shell pipes hide the original exit code. | `trim_log.py -- <cmd>` strips ANSI escapes, deduplicates warnings, keeps stack traces (up to 25 lines per trace) and ±3 error lines, saves raw output via `--save-raw`, and preserves the exit code. |
 | Loses track of settled decisions across long sessions or reads stale notes in a fresh chat. | `.ai/STATE.md` (under 80 lines) and `.ai/HANDOFF.md` carry state between chats; `cg_doctor.py` checks referenced paths and symbols against the working tree. |
 
-Measured on this repository with `python scripts/cg_doctor.py --path .`: the `repo_map.py --symbols` map covers 30 files (231.2 KB) in 2.0 KB, about 58,692 estimated tokens saved (99.1%). Reading `is_critical_line` with `read_symbol.py` returns 6 lines instead of all 550 lines of `scripts/trim_log.py`.
+Measured on this repository with `python scripts/cg_doctor.py --path .`: the `repo_map.py --symbols` map covers 30 files (231.3 KB) in 2.0 KB, about 58,700 estimated tokens saved (99.1%). Reading `is_critical_line` with `read_symbol.py` returns 6 lines instead of all 550 lines of `scripts/trim_log.py`.
 
 ## How it works
 
@@ -56,13 +56,13 @@ Example in chat:
 
 Requires **Python 3.10+** (standard library only, no `pip` packages) and **git**.
 
-With no flags, the installer auto-detects `~/.claude` and `~/.gemini` (installing to both if neither exists). Note that the pinned `v2.0` installer scripts clone the repository's `main` branch and pull fast-forward updates on re-run; use manual `git clone --branch v2.0` below if you want the exact `v2.0` tag frozen on disk.
+With no flags, the installer auto-detects `~/.claude` and `~/.gemini` (installing to both if neither exists). Note that the pinned `v2.1.0` installer scripts clone the repository's `main` branch and pull fast-forward updates on re-run; use manual `git clone --branch v2.1.0` below if you want the exact `v2.1.0` tag frozen on disk.
 
 ### Download and inspect first (recommended)
 
 **macOS / Linux:**
 ```bash
-curl -fsSLO https://raw.githubusercontent.com/Mustafa8522d/context-guardian/v2.0/install.sh
+curl -fsSLO https://raw.githubusercontent.com/Mustafa8522d/context-guardian/v2.1.0/install.sh
 less install.sh
 bash install.sh --dry-run
 bash install.sh
@@ -70,7 +70,7 @@ bash install.sh
 
 **Windows (PowerShell):**
 ```powershell
-Invoke-WebRequest https://raw.githubusercontent.com/Mustafa8522d/context-guardian/v2.0/install.ps1 -OutFile install.ps1
+Invoke-WebRequest https://raw.githubusercontent.com/Mustafa8522d/context-guardian/v2.1.0/install.ps1 -OutFile install.ps1
 Get-Content install.ps1
 .\install.ps1 -DryRun
 .\install.ps1
@@ -92,19 +92,19 @@ Get-Content install.ps1
 **macOS / Linux:**
 ```bash
 # Antigravity, Claude Code, Codex, Cursor, and Windsurf
-curl -fsSL https://raw.githubusercontent.com/Mustafa8522d/context-guardian/v2.0/install.sh | bash -s -- --all-agents
+curl -fsSL https://raw.githubusercontent.com/Mustafa8522d/context-guardian/v2.1.0/install.sh | bash -s -- --all-agents
 
 # Codex only
-curl -fsSL https://raw.githubusercontent.com/Mustafa8522d/context-guardian/v2.0/install.sh | bash -s -- --codex
+curl -fsSL https://raw.githubusercontent.com/Mustafa8522d/context-guardian/v2.1.0/install.sh | bash -s -- --codex
 
 # Current project (.agents/skills/context-guardian + Cursor/Windsurf rules + cg init)
-curl -fsSL https://raw.githubusercontent.com/Mustafa8522d/context-guardian/v2.0/install.sh | bash -s -- --project --cursor --windsurf
+curl -fsSL https://raw.githubusercontent.com/Mustafa8522d/context-guardian/v2.1.0/install.sh | bash -s -- --project --cursor --windsurf
 ```
 
 **Windows (PowerShell):**
 ```powershell
-& ([scriptblock]::Create((irm https://raw.githubusercontent.com/Mustafa8522d/context-guardian/v2.0/install.ps1))) -AllAgents
-& ([scriptblock]::Create((irm https://raw.githubusercontent.com/Mustafa8522d/context-guardian/v2.0/install.ps1))) -Project -Cursor -Windsurf
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/Mustafa8522d/context-guardian/v2.1.0/install.ps1))) -AllAgents
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/Mustafa8522d/context-guardian/v2.1.0/install.ps1))) -Project -Cursor -Windsurf
 ```
 
 Pass `--dry-run` (or `-DryRun`) with any combination to preview planned targets without modifying files.
@@ -112,20 +112,20 @@ Pass `--dry-run` (or `-DryRun`) with any combination to preview planned targets 
 </details>
 
 <details>
-<summary>Manual git clone (pinned to v2.0)</summary>
+<summary>Manual git clone (pinned to v2.1.0)</summary>
 
 ```bash
 # Antigravity / Gemini (global)
-git clone --depth 1 --branch v2.0 https://github.com/Mustafa8522d/context-guardian.git ~/.gemini/config/skills/context-guardian
+git clone --depth 1 --branch v2.1.0 https://github.com/Mustafa8522d/context-guardian.git ~/.gemini/config/skills/context-guardian
 
 # Claude Code (global)
-git clone --depth 1 --branch v2.0 https://github.com/Mustafa8522d/context-guardian.git ~/.claude/skills/context-guardian
+git clone --depth 1 --branch v2.1.0 https://github.com/Mustafa8522d/context-guardian.git ~/.claude/skills/context-guardian
 
 # Codex (global)
-git clone --depth 1 --branch v2.0 https://github.com/Mustafa8522d/context-guardian.git ~/.codex/skills/context-guardian
+git clone --depth 1 --branch v2.1.0 https://github.com/Mustafa8522d/context-guardian.git ~/.codex/skills/context-guardian
 
 # Per-project workspace
-git clone --depth 1 --branch v2.0 https://github.com/Mustafa8522d/context-guardian.git .agents/skills/context-guardian
+git clone --depth 1 --branch v2.1.0 https://github.com/Mustafa8522d/context-guardian.git .agents/skills/context-guardian
 ```
 
 </details>
