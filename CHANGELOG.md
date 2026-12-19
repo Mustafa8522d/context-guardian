@@ -2,6 +2,12 @@
 
 All notable changes to `context-guardian` are documented here. Starting after `v2.0`, releases use `vX.Y.Z` tags.
 
+## Unreleased
+
+- Narrowed broad `except Exception` handlers in the scripts to specific exception types (e.g. `OSError`, `ValueError`, `UnicodeDecodeError`); the guard hook still fails open on stdin errors.
+- Rewrote README.md and SKILL.md in plainer language and pinned installer URLs to the `v2.0` tag.
+- Replaced the old `assets/demo.png` screenshot with `assets/demo.svg`, rendered from real command output by `assets/render_demo.py`, and removed unused images.
+
 ## v2.0
 
 - Added multi-editor flags to `install.sh` and `install.ps1`: `--codex`, `--cursor`, `--windsurf`, `--project`, `--project-dir <DIR>`, `--all-agents`, `--dry-run`, and `--help` (default auto-detection for `~/.claude` and `~/.gemini` unchanged).

@@ -10,8 +10,6 @@
 
 The hook auto-detects Antigravity and Claude Code payloads, exits `0` on every invocation, and fails open on empty or malformed input so it never breaks a session.
 
----
-
 ## Antigravity Setup
 
 Add the `"context-guardian-guard"` entry to either:
@@ -44,8 +42,6 @@ Copy from `extras/antigravity-hooks.json` (or merge into your existing `hooks.js
 > - On macOS/Linux systems where only `python3` is on `PATH`, replace `python` with `python3`.
 > - On Windows (`cmd.exe` or direct process spawn where `~` may not expand), replace `~` with `%USERPROFILE%` or your full user path (e.g., `C:/Users/<you>/.gemini/config/skills/context-guardian/scripts/cg_guard_hook.py`).
 
----
-
 ## Claude Code Setup
 
 Merge the `"hooks"` block from `extras/claude-hooks.json` into `~/.claude/settings.json` (global) or `.claude/settings.json` (project-local):
@@ -69,8 +65,6 @@ Merge the `"hooks"` block from `extras/claude-hooks.json` into `~/.claude/settin
 }
 ```
 
----
-
 ## Optional Session-Length Reminders (`--session-warn`)
 
 Append `--session-warn 25` to the hook command to print a reminder on `stderr` every 25 allowed reads per session (state is tracked in `<cwd>/.ai/.hook_state.json` only when `<cwd>/.ai/` already exists, e.g., after `cg init`, so uninitialized repos do not get untracked `.ai/` folders):
@@ -83,8 +77,6 @@ When a session hits a multiple of `N` reads, the hook emits:
 ```text
 [context-guardian] Session reached 25 reads — consider running 'cg handoff' soon.
 ```
-
----
 
 ## Disabling Cleanly
 
