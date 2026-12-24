@@ -4,9 +4,12 @@ All notable changes to `context-guardian` are documented here. Starting after `v
 
 ## Unreleased
 
+## v2.2.0
+
 - Added an installable `cg` command for `focus`, `map`, `diff`, `read`, `trim`, `init`, `status`, `stats` and `handoff`. Existing standalone scripts still work.
 - Added local task-based symbol ranking with `--path`, `--budget`, `--limit` and `--json`. Focus uses nested ignore rules, skips links and returns non-overlapping definitions within an estimated byte-based budget.
 - Added offline retrieval measurements in `BENCHMARKS.md`, expanded the suite from 30 to 40 tests and added an installed CLI check to CI.
+- Moved both macOS CI jobs to Intel runners after repeated ARM64 capacity cancellations.
 - Fixed the contribution guide link in the pull request template.
 
 ## v2.1.0
