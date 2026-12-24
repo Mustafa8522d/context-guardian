@@ -1,23 +1,23 @@
 # context-guardian
 
-**An agent skill and zero-dependency Python CLI that keeps coding-agent context small without guessing code.**
+**Find the code behind a task, read complete definitions and trim noisy logs.** Context Guardian runs locally as an agent skill or a Python CLI with no runtime dependencies.
 
-[SKILL.md](SKILL.md) · [Hooks guide](references/hooks_guide.md) · [Changelog](CHANGELOG.md) · [Security](SECURITY.md)
+[CLI](#terminal-commands) · [Benchmarks](BENCHMARKS.md) · [SKILL.md](SKILL.md) · [Hooks guide](references/hooks_guide.md) · [Changelog](CHANGELOG.md) · [Security](SECURITY.md)
 
 [![Release](https://img.shields.io/github/v/release/Mustafa8522d/context-guardian)](https://github.com/Mustafa8522d/context-guardian/releases)
 [![Tests](https://img.shields.io/github/actions/workflow/status/Mustafa8522d/context-guardian/tests.yml?label=tests)](https://github.com/Mustafa8522d/context-guardian/actions/workflows/tests.yml)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue)](.github/workflows/tests.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-lightgrey)](LICENSE)
 
+Try the CLI in a checkout of `main` with Python 3.10+ and Git:
+
 ```bash
-# macOS / Linux (see Install below to inspect the script first or target other editors)
-curl -fsSL https://raw.githubusercontent.com/Mustafa8522d/context-guardian/v2.1.0/install.sh | bash
+git clone https://github.com/Mustafa8522d/context-guardian.git
+cd context-guardian
+python scripts/cg.py focus "Fix Rust compiler error handling" --budget 1500
 ```
 
-```powershell
-# Windows (PowerShell)
-irm https://raw.githubusercontent.com/Mustafa8522d/context-guardian/v2.1.0/install.ps1 | iex
-```
+This example finds the compiler diagnostic scanner, the trace grouping function and their regression test. To use `cg` in other projects, [install the CLI](#install). The [agent installers](#agent-skill) work independently.
 
 ![Terminal output: cg_doctor.py reporting recon savings, then read_symbol.py extracting is_critical_line from trim_log.py](assets/demo.svg)
 
@@ -30,7 +30,7 @@ irm https://raw.githubusercontent.com/Mustafa8522d/context-guardian/v2.1.0/insta
 | Dumps verbose build and test output into chat, while shell pipes hide the original exit code. | `trim_log.py -- <cmd>` strips ANSI escapes, deduplicates warnings, keeps stack traces (up to 25 lines per trace) and ±3 error lines, saves raw output via `--save-raw`, and preserves the exit code. |
 | Loses track of settled decisions across long sessions or reads stale notes in a fresh chat. | `.ai/STATE.md` (under 80 lines) and `.ai/HANDOFF.md` carry state between chats; `cg_doctor.py` checks referenced paths and symbols against the working tree. |
 
-Measured on this repository with `python scripts/cg_doctor.py --path .`: the `repo_map.py --symbols` map covers 30 files (231.3 KB) in 2.0 KB, about 58,700 estimated tokens saved (99.1%). Reading `is_critical_line` with `read_symbol.py` returns 6 lines instead of all 550 lines of `scripts/trim_log.py`.
+The demo compares a map with the size of files on disk. Session usage depends on what the agent actually reads. See [retrieval results and misses](BENCHMARKS.md) for measured context sizes and timings.
 
 ## How it works
 
@@ -55,6 +55,32 @@ Example in chat:
 ## Install
 
 Requires **Python 3.10+** (standard library only, no `pip` packages) and **git**.
+
+### Terminal CLI
+
+From the cloned `main` directory, run one of the following. The CLI is a development build from source. The `v2.1.0` tag predates it.
+
+```bash
+pipx install .
+# Alternatively, inside an activated virtual environment
+python -m pip install .
+```
+
+Run `cg --help` from any project. To update after pulling changes, use `pipx install --force .` or reinstall in the same virtual environment. Remove with `pipx uninstall context-guardian` or `python -m pip uninstall context-guardian`. Packaging uses setuptools at build time. Running `python scripts/cg.py` directly needs no build step.
+
+### Agent skill
+
+The installers below set up the agent skill. Install the terminal command separately if needed.
+
+```bash
+# macOS / Linux
+curl -fsSL https://raw.githubusercontent.com/Mustafa8522d/context-guardian/v2.1.0/install.sh | bash
+```
+
+```powershell
+# Windows (PowerShell)
+irm https://raw.githubusercontent.com/Mustafa8522d/context-guardian/v2.1.0/install.ps1 | iex
+```
 
 With no flags, the installer auto-detects `~/.claude` and `~/.gemini` (installing to both if neither exists). Note that the pinned `v2.1.0` installer scripts clone the repository's `main` branch and pull fast-forward updates on re-run; use manual `git clone --branch v2.1.0` below if you want the exact `v2.1.0` tag frozen on disk.
 
@@ -137,6 +163,36 @@ git clone --depth 1 --branch v2.1.0 https://github.com/Mustafa8522d/context-guar
 
 ## Usage
 
+### Terminal commands
+
+Use `cg COMMAND --help` for flags. From the checkout, `python scripts/cg.py` works in place of `cg`.
+
+| Example | Result |
+| :--- | :--- |
+| `cg focus "Fix Rust compiler error handling" --budget 1500` | Ranked source definitions with paths and line numbers |
+| `cg map --depth 4` | File tree and symbol previews |
+| `cg diff` | Symbols in modified, staged and untracked files. Falls back to a full map outside Git |
+| `cg read scripts/trim_log.py is_critical_line` | Definition by name, with a default display limit of 200 lines |
+| `cg trim -- python -m unittest discover -s tests -v` | Trimmed output with the command's exit code |
+| `cg init` | Create `.ai/` and exclude local notes in Git |
+| `cg status --strict` | Check notes and return a nonzero status for health issues |
+| `cg stats --json` | Current map and last saved log estimates, without session tracking |
+| `cg handoff` | After init, create a template to fill in. Existing notes are never replaced |
+
+### How focus chooses code
+
+```bash
+cg focus "duplicate warnings" --path scripts --limit 3 --budget 1000
+cg focus IgnoreMatcher.is_ignored --limit 1 --json
+```
+
+Focus splits identifiers such as `readSymbol` and `read_symbol`, ranks name, path and source matches, and gives rarer words more weight. It checks definitions beyond the map's eight-symbol preview. It uses local keyword matching, so try the exact symbol or narrower terms when a paraphrase misses.
+
+- The defaults are 3,000 estimated tokens and at most 8 definitions. Each estimate rounds the UTF-8 byte count up to units of four, including headers, line numbers and line breaks. Actual model counts vary.
+- Focus skips overlapping spans and definitions that do not fit. It can leave budget unused. Plain text goes to stdout and the summary to stderr. With `--json`, the budget covers the `context` field only. Metadata includes selected ranges, matched terms and counts.
+- The scanner respects nested `.gitignore` and `.cgignore` rules using the project's lightweight matcher. It skips linked entries, unrecognized extensions, non-UTF-8 or NUL-containing sources, and files over 512 KiB. Language parsing is best effort. No index is stored.
+- Exit codes are `0` for a result, `1` if nothing matched or fit, and `2` for invalid arguments. Raise the budget or use `cg read` for a long definition.
+
 ### Chat triggers
 
 | Trigger | Action |
@@ -146,11 +202,15 @@ git clone --depth 1 --branch v2.1.0 https://github.com/Mustafa8522d/context-guar
 | `cg status` | Check `.ai/STATE.md` and `.ai/HANDOFF.md` for missing files or symbols, and print estimated savings. |
 | `cg map` | Print a filtered repository map with line-numbered symbols. |
 | `cg diff` | Print symbols only for modified, staged, and untracked git files. |
+| `cg focus "task"` | Find relevant definitions with a configurable budget. |
+| `cg stats` | Compare the current map and last saved log with their inputs. |
 | `cg state` | Update `.ai/STATE.md` (kept under 80 lines). |
 | `cg handoff` | Write `.ai/HANDOFF.md` from `references/handoff_template.md`. |
 | `cg resume` | Read `.ai/HANDOFF.md` (and `.ai/STATE.md` if present) and continue. |
 
-### Standalone CLI
+The agent can fill in a handoff from the conversation. `cg state` and `cg resume` are chat instructions only.
+
+### Individual Python scripts
 
 ```bash
 python scripts/read_symbol.py scripts/trim_log.py is_critical_line
@@ -166,6 +226,9 @@ python scripts/trim_log.py --save-raw .ai/last_run.log -- pytest -vv
 | File | Role |
 | :--- | :--- |
 | [`SKILL.md`](SKILL.md) | Agent protocol (kept under 90 lines) |
+| [`scripts/cg.py`](scripts/cg.py) | Terminal command dispatcher |
+| [`scripts/focus.py`](scripts/focus.py) | Task ranking and budgeted source extraction |
+| [`benchmarks/run.py`](benchmarks/run.py) | Offline retrieval benchmarks |
 | [`scripts/repo_map.py`](scripts/repo_map.py) | Filtered repository and symbol tree (`--symbols`, `--changed`) |
 | [`scripts/read_symbol.py`](scripts/read_symbol.py) | Complete function, class, struct, and method extractor |
 | [`scripts/trim_log.py`](scripts/trim_log.py) | ANSI/noise log trimmer and `-- <cmd>` exit-code wrapper |
@@ -178,7 +241,7 @@ python scripts/trim_log.py --save-raw .ai/last_run.log -- pytest -vv
 
 - Symbol extraction uses Python's `ast` module for `.py` files and regex + brace/indent scanning for other languages (JS/TS, C/C++, C#, Rust, Go, Java, Kotlin, Swift, Dart, PHP, GDScript, SQL, HLSL/GLSL, Protobuf). Heavily macro-generated C/C++ or unusual multi-line syntax can still be missed.
 - `trim_log.py -- <cmd>` buffers output until the subprocess exits, so do not wrap interactive prompts or long-running servers with it.
-- Token counts reported by `cg_doctor.py` are rough estimates (`characters / 4`), not model-specific tokenizer counts.
+- The doctor estimates tokens using bytes for the map and characters for logs, divided by four. It has no access to session billing.
 - `cg_guard_hook.py` is opt-in and only runs in hosts that support command-based `PreToolUse` hooks (Antigravity and Claude Code). See [SECURITY.md](SECURITY.md) for what the installers, scripts, and hook touch on disk.
 
 ## Development

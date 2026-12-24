@@ -324,7 +324,7 @@ class IgnoreMatcher:
                 self._load_file(d / fname)
 
     def _load_file(self, path: Path) -> None:
-        if not path.is_file():
+        if path.is_symlink() or not path.is_file():
             return
         try:
             content = path.read_text(encoding="utf-8", errors="replace")

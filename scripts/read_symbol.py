@@ -104,10 +104,10 @@ def include_leading_comments(
 
 
 def find_python_symbols(
-    text: str, lines: List[str], symbol: str
+    text: str, lines: List[str], symbol: Optional[str]
 ) -> Tuple[List[Tuple[str, int, int]], List[str]]:
-    """Use Python ast to find exact (qualname, start_line, end_line) spans."""
-    owner_q, base_q = normalize_query(symbol)
+    """Return spans for one symbol, or all definitions when symbol is None."""
+    owner_q, base_q = normalize_query(symbol or "")
     matches: List[Tuple[str, int, int]] = []
     available: List[str] = []
 
@@ -132,7 +132,7 @@ def find_python_symbols(
                     or ".".join(scope) == owner_q
                     or (scope and scope[-1] == owner_q)
                 )
-                if child.name == base_q and owner_match:
+                if symbol is None or (child.name == base_q and owner_match):
                     matches.append((qual, start, end))
                 _visit(child, qual_parts)
 
@@ -141,10 +141,10 @@ def find_python_symbols(
 
 
 def find_indent_symbols(
-    lines: List[str], symbol: str, is_gd: bool
+    lines: List[str], symbol: Optional[str], is_gd: bool
 ) -> Tuple[List[Tuple[str, int, int]], List[str]]:
     """Indentation-based fallback for GDScript and broken Python files."""
-    _, base_q = normalize_query(symbol)
+    _, base_q = normalize_query(symbol or "")
     if is_gd:
         decl_re = re.compile(
             r"^(\s*)(?:static\s+)?(?:func|class_name|class)\s+([A-Za-z_]\w*)\b"
@@ -164,7 +164,7 @@ def find_indent_symbols(
         indent = len(m.group(1).expandtabs(4))
         name = m.group(2)
         available.append(f"{name}:{i + 1}")
-        if name != base_q:
+        if symbol is not None and name != base_q:
             continue
 
         start = include_leading_comments(lines, i + 1, prefixes)
@@ -340,12 +340,10 @@ def scan_statement_end(lines: List[str], start_idx: int) -> int:
 
 
 def find_brace_symbols(
-    lines: List[str], symbol: str, ext: str = ""
+    lines: List[str], symbol: Optional[str], ext: str = ""
 ) -> Tuple[List[Tuple[str, int, int]], List[str]]:
     """Locate brace-delimited functions, arrow functions, methods, classes, structs, or enums."""
-    owner_q, base_q = normalize_query(symbol)
-    escaped_base = re.escape(base_q)
-    escaped_full = re.escape(symbol.replace(".", "::"))
+    owner_q, base_q = normalize_query(symbol or "")
 
     type_decl_re = re.compile(
         r"^\s*(?:template\s*<[^>]*>\s*)?(?:(?:export|default|public|private|protected|internal|static|abstract|sealed|final|open|data|pub(?:\([^)]*\))?)\s+)*"
@@ -359,9 +357,6 @@ def find_brace_symbols(
         r"^\s*(?=\S)(?!return\b|else\b|case\b|throw\b|new\b|delete\b|await\b|yield\b)"
         r"([\w:<>*&\[\],.?$\s]+?\s+|func\s+(?:\([^)]*\)\s*)?|fn\s+|fun\s+|function\s+&?\s*)?"
         r"(~?[A-Za-z_$][\w$]*(?:::(?:~?[A-Za-z_$][\w$]*))*)\s*(?:<[^>]+>)?\s*\("
-    )
-    target_re = re.compile(
-        rf"(?<![\w$])(?:{escaped_full}|{escaped_base})(?![\w$])"
     )
 
     matches: List[Tuple[str, int, int]] = []
@@ -386,7 +381,7 @@ def find_brace_symbols(
             if end_ln is not None:
                 available.append(f"{tname}:{lineno}")
                 owner_names = [t[0] for t in type_stack]
-                if tname == base_q and (
+                if (symbol is None or tname == base_q) and (
                     owner_q is None
                     or owner_q in owner_names
                     or "::".join(owner_names) == owner_q
@@ -409,7 +404,7 @@ def find_brace_symbols(
             else:
                 end_ln = scan_statement_end(lines, i)
             available.append(f"{aname}:{lineno}")
-            if aname == base_q and owner_q is None:
+            if (symbol is None or aname == base_q) and owner_q is None:
                 start_ln = include_leading_comments(lines, lineno, comment_prefixes)
                 matches.append((aname, start_ln, end_ln))
             continue
@@ -432,9 +427,7 @@ def find_brace_symbols(
             if end_ln is not None:
                 available.append(f"{qual}:{lineno}")
 
-            if not target_re.search(line):
-                continue
-            if short_name != base_q:
+            if symbol is not None and short_name != base_q:
                 continue
 
             if owner_q is not None:
@@ -453,7 +446,7 @@ def find_brace_symbols(
             start_ln = include_leading_comments(lines, lineno, comment_prefixes)
             if end_ln is not None:
                 matches.append((qual, start_ln, end_ln))
-            elif ";" in line:
+            elif symbol is not None and ";" in line:
                 # Only allow prototype fallback when there is an explicit return-type/modifier prefix
                 # OR it is a constructor/destructor declaration inside its matching class/struct.
                 is_ctor_or_dtor = bool(
@@ -464,6 +457,17 @@ def find_brace_symbols(
                     proto_fallbacks.append((qual, start_ln, lineno))
 
     return (matches if matches else proto_fallbacks), available
+
+
+def find_symbols(
+    text: str, lines: List[str], ext: str, symbol: Optional[str] = None
+) -> Tuple[List[Tuple[str, int, int]], List[str]]:
+    """Use the same language dispatch for targeted reads and full indexing."""
+    if ext in (".py", ".pyw"):
+        return find_python_symbols(text, lines, symbol)
+    if ext == ".gd":
+        return find_indent_symbols(lines, symbol, is_gd=True)
+    return find_brace_symbols(lines, symbol, ext=ext)
 
 
 def format_span(
@@ -536,13 +540,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         return 1
 
     lines = text.splitlines()
-    ext = path.suffix.lower()
-    if ext in (".py", ".pyw"):
-        matches, available = find_python_symbols(text, lines, args.symbol)
-    elif ext == ".gd":
-        matches, available = find_indent_symbols(lines, args.symbol, is_gd=True)
-    else:
-        matches, available = find_brace_symbols(lines, args.symbol, ext=ext)
+    matches, available = find_symbols(text, lines, path.suffix.lower(), args.symbol)
 
     if not matches:
         hint = f" Available: {', '.join(available[:12])}" if available else ""

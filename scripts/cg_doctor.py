@@ -18,13 +18,12 @@ import sys
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Set, Tuple
 
-SCRIPTS_DIR = Path(__file__).resolve().parent
-if str(SCRIPTS_DIR) not in sys.path:
-    sys.path.insert(0, str(SCRIPTS_DIR))
-
-import read_symbol  # noqa: E402
-import repo_map  # noqa: E402
-import trim_log  # noqa: E402
+if __package__:
+    from . import read_symbol, repo_map, trim_log
+else:
+    import read_symbol
+    import repo_map
+    import trim_log
 
 STATE_LINE_WARN_THRESHOLD = 80
 

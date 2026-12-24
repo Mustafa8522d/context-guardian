@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "context-guardian"
+version = "2.2.0.dev0"
+description = "Find relevant definitions, map repositories and trim logs for coding agents."
+readme = "README.md"
+license = {file = "LICENSE"}
+requires-python = ">=3.10"
+dependencies = []
+
+[project.urls]
+Repository = "https://github.com/Mustafa8522d/context-guardian"
+
+[project.scripts]
+cg = "context_guardian.cg:main"
+
+[tool.setuptools]
+packages = ["context_guardian", "context_guardian.references"]
+package-dir = {context_guardian = "scripts", "context_guardian.references" = "references"}
+
+[tool.setuptools.package-data]
+"context_guardian.references" = ["handoff_template.md"]

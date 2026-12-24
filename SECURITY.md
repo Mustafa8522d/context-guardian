@@ -5,6 +5,8 @@
 ## What runs on your machine
 
 - **Python scripts (`scripts/*.py`):** Standard library only (Python 3.10+). None of the scripts make network requests.
+  - `cg focus` scans local source files and prints selected code. Review text and JSON before sharing, since snippets can contain private information. No index or query history is written.
+  - `cg handoff` creates a new `.ai/HANDOFF.md` from the packaged template only when the local directory exists. It refuses to replace an existing file.
   - `repo_map.py` and `read_symbol.py` are read-only (besides running `git` in `repo_map.py` to inspect working-tree status).
   - `cg_doctor.py --init` creates `<repo>/.ai/` and appends `.ai/` to `<repo>/.git/info/exclude` without modifying `.gitignore`.
   - `trim_log.py -- <command>` executes the command you pass with its arguments (without a shell) and writes raw output only when `--save-raw <path>` is specified.

@@ -5,6 +5,9 @@ Instructions for coding agents working on the `context-guardian` repository itse
 ## Repository layout
 
 - `SKILL.md`: Core agent protocol (must stay under 90 lines).
+- `scripts/cg.py` and `scripts/focus.py`: CLI dispatch, task ranking and budgeted extraction.
+- `pyproject.toml`: Installable CLI package and handoff template.
+- `benchmarks/run.py`: Offline retrieval cases and measurements for `BENCHMARKS.md`.
 - `scripts/repo_map.py`: Repository and symbol mapper (`--symbols`, `--changed`).
 - `scripts/read_symbol.py`: Enclosing function, class, struct, and method extractor.
 - `scripts/trim_log.py`: ANSI/noise log trimmer and `-- <command>` exit-code wrapper.
@@ -14,7 +17,7 @@ Instructions for coding agents working on the `context-guardian` repository itse
 - `references/`: `handoff_template.md` and `hooks_guide.md`.
 - `assets/render_demo.py`: Generates `assets/demo.svg` from live command output.
 - `install.sh` / `install.ps1`: POSIX and PowerShell installers.
-- `tests/test_context_guardian.py`: Stdlib `unittest` suite (30 tests).
+- `tests/test_context_guardian.py` and `tests/test_cli.py`: Stdlib `unittest` suite (40 tests).
 
 ## Rules when editing this repo
 

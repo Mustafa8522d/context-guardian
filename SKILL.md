@@ -15,6 +15,8 @@ Execute immediately when invoked, without asking for confirmation:
 - `cg status`: Run `python "<skill_dir>/scripts/cg_doctor.py" --path .` to detect stale `.ai/STATE.md` / `.ai/HANDOFF.md` references and estimate token savings.
 - `cg map`: Run `python "<skill_dir>/scripts/repo_map.py" --path . --symbols` and orient on the repo.
 - `cg diff`: Run `python "<skill_dir>/scripts/repo_map.py" --path . --changed --symbols` to inspect only modified/untracked files.
+- `cg focus "task"`: Run `python "<skill_dir>/scripts/cg.py" focus "task" --path . --budget 3000` with the requested task and budget. Check paths and ranges before editing. If nothing fits, narrow the query or read the named symbol.
+- `cg stats`: Run `python "<skill_dir>/scripts/cg.py" stats --path .` to compare map and log sizes.
 - `cg state`: Update `.ai/STATE.md` (<80 lines) with current goal, edited files, and decisions.
 - `cg handoff`: Generate `.ai/HANDOFF.md` using `<skill_dir>/references/handoff_template.md` for a clean chat switch.
 - `cg resume`: Read `.ai/HANDOFF.md` (and `.ai/STATE.md` if present) and continue immediately.
