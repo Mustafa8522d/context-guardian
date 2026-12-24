@@ -1,76 +1,57 @@
-# context-guardian
+<h1 align="center">Context Guardian</h1>
 
-**Find the code behind a task, read complete definitions and trim noisy logs.** Context Guardian runs locally as an agent skill or a Python CLI with no runtime dependencies.
+<p align="center">
+  <strong>Find the functions and tests that matter to a coding task.</strong><br>
+  A local Python CLI and agent skill for reading code, trimming logs and handing off work.
+</p>
 
-[CLI](#terminal-commands) · [Benchmarks](BENCHMARKS.md) · [SKILL.md](SKILL.md) · [Hooks guide](references/hooks_guide.md) · [Changelog](CHANGELOG.md) · [Security](SECURITY.md)
+<div align="center">
 
 [![Release](https://img.shields.io/github/v/release/Mustafa8522d/context-guardian)](https://github.com/Mustafa8522d/context-guardian/releases)
 [![Tests](https://img.shields.io/github/actions/workflow/status/Mustafa8522d/context-guardian/tests.yml?label=tests)](https://github.com/Mustafa8522d/context-guardian/actions/workflows/tests.yml)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue)](.github/workflows/tests.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-lightgrey)](LICENSE)
 
-Try the CLI in a checkout of `main` with Python 3.10+ and Git:
+[Quick start](#quick-start) · [Agent setup](#agent-skill) · [Commands](#terminal-commands) · [Benchmarks](BENCHMARKS.md) · [Releases](https://github.com/Mustafa8522d/context-guardian/releases)
+
+</div>
+
+## Quick start
+
+Run this example in a fresh checkout with **Python 3.10+** and **Git**. It works without an API key or third-party Python packages.
 
 ```bash
-git clone https://github.com/Mustafa8522d/context-guardian.git
+git clone --depth 1 --branch v2.2.0 https://github.com/Mustafa8522d/context-guardian.git
 cd context-guardian
 python scripts/cg.py focus "Fix Rust compiler error handling" --budget 1500
 ```
 
-This example finds the compiler diagnostic scanner, the trace grouping function and their regression test. To use `cg` in other projects, [install the CLI](#install). The [agent installers](#agent-skill) work independently.
+**What did the search find?** In this repository, the command returns three definitions in an estimated **1,167 tokens**. Each result includes the source code, file path and line numbers.
 
-![Terminal output: cg_doctor.py reporting recon savings, then read_symbol.py extracting is_critical_line from trim_log.py](assets/demo.svg)
+| Where to look | What it tells you |
+| --- | --- |
+| [Regression test](tests/test_context_guardian.py#L427-L453) | Which lines of a Rust compiler error must survive trimming |
+| [`_scan_compiler_diag`](scripts/trim_log.py#L265-L283) | Where a multiline diagnostic ends |
+| [`group_trace_blocks`](scripts/trim_log.py#L286-L344) | How the trimmer keeps those lines together |
 
-## What changes
-
-| Without `context-guardian` | With `context-guardian` |
-| :--- | :--- |
-| Scans directories blindly and opens lockfiles, `node_modules`, or engine caches (`Intermediate`, `Library`, `.pio`, `target`). | `repo_map.py --symbols` prints a filtered symbol tree respecting `.gitignore` and `.cgignore` (`--changed` limits output to dirty git files). |
-| Reads all 550 lines of `scripts/trim_log.py` just to inspect one function, or edits from partial excerpts. | `read_symbol.py` extracts the enclosing function, method, class, or struct with decorators, doc-comments, and line numbers (6 lines for `is_critical_line`). |
-| Dumps verbose build and test output into chat, while shell pipes hide the original exit code. | `trim_log.py -- <cmd>` strips ANSI escapes, deduplicates warnings, keeps stack traces (up to 25 lines per trace) and ±3 error lines, saves raw output via `--save-raw`, and preserves the exit code. |
-| Loses track of settled decisions across long sessions or reads stale notes in a fresh chat. | `.ai/STATE.md` (under 80 lines) and `.ai/HANDOFF.md` carry state between chats; `cg_doctor.py` checks referenced paths and symbols against the working tree. |
-
-The demo compares a map with the size of files on disk. Session usage depends on what the agent actually reads. See [retrieval results and misses](BENCHMARKS.md) for measured context sizes and timings.
-
-## How it works
-
-1. **Map before reading.** At the start of a task, the agent runs `repo_map.py --symbols` (or `--changed --symbols` on active edits) instead of listing folders and opening files at random.
-2. **Read the exact enclosing unit.** Before editing, the agent extracts the full function, class, or struct via `read_symbol.py` so it keeps context small without guessing signatures.
-3. **Wrap noisy commands.** Compilers, test runners, and game-engine builds run through `trim_log.py --save-raw .ai/last_run.log -- <cmd>` so only errors, traces, and summaries enter chat while the real exit code is preserved.
-4. **Keep delta notes and hand off cleanly.** Settled decisions live in `.ai/STATE.md` (<80 lines); when a milestone finishes or a chat grows heavy, `cg handoff` writes `.ai/HANDOFF.md` for a fresh session.
-
-Example in chat:
-
-> `cg map`, then check why `trim_log.py` dropped a Rust error span in `tests/test_context_guardian.py` and run the suite trimmed.
-
-6 rules in the protocol (full text in [SKILL.md](SKILL.md)):
-
-1. Run `repo_map.py` before opening files; skip lockfiles, bundles, binaries, and build caches.
-2. Read the complete enclosing symbol via `read_symbol.py` before editing; never guess signatures.
-3. Wrap verbose build and test commands with `trim_log.py -- <cmd>`.
-4. Keep `.ai/STATE.md` under 80 lines and verify it with `cg status`.
-5. Hand off to `.ai/HANDOFF.md` on milestone boundaries, domain switches, or after 12+ heavy turns.
-6. Batch related reads and edits; skip `.ai/` notes for trivial one-shot questions.
+> **Got `0 definitions`?** The search starts in your current directory. Run `cg map` to check the root, or pass `--path /path/to/project` and use a name from that project. If the summary shows matches over budget, increase `--budget`.
 
 ## Install
 
-Requires **Python 3.10+** (standard library only, no `pip` packages) and **git**.
-
 ### Terminal CLI
 
-From the cloned repository, run one of the following to install the CLI from source.
+Install the tagged release once to use `cg` in any project.
 
 ```bash
-pipx install .
-# Alternatively, inside an activated virtual environment
-python -m pip install .
+pipx install git+https://github.com/Mustafa8522d/context-guardian.git@v2.2.0
+cg --help
 ```
 
-Run `cg --help` from any project. To update after pulling changes, use `pipx install --force .` or reinstall in the same virtual environment. Remove with `pipx uninstall context-guardian` or `python -m pip uninstall context-guardian`. Packaging uses setuptools at build time. Running `python scripts/cg.py` directly needs no build step.
+Already in a checkout? Run `pipx install .` or `python -m pip install .` inside a virtual environment. Packaging uses setuptools at build time. To remove the CLI, use `pipx uninstall context-guardian` or `python -m pip uninstall context-guardian` in the same environment.
 
 ### Agent skill
 
-The installers below set up the agent skill. Install the terminal command separately if needed.
+The skill guides your coding agent through repository mapping, targeted reads, log trimming and session handoffs. The installers set up the skill separately from the terminal command.
 
 ```bash
 # macOS / Linux
@@ -82,9 +63,18 @@ curl -fsSL https://raw.githubusercontent.com/Mustafa8522d/context-guardian/v2.2.
 irm https://raw.githubusercontent.com/Mustafa8522d/context-guardian/v2.2.0/install.ps1 | iex
 ```
 
-With no flags, the installer auto-detects `~/.claude` and `~/.gemini` (installing to both if neither exists). Note that the pinned `v2.2.0` installer scripts clone the repository's `main` branch and pull fast-forward updates on re-run; use manual `git clone --branch v2.2.0` below if you want the exact `v2.2.0` tag frozen on disk.
+By default, the installer detects Claude Code and Antigravity/Gemini. It installs both if neither is detected. The installer scripts come from `v2.2.0` and track `main` for the skill itself. For a fixed version, use the manual clone instructions below.
 
-### Download and inspect first (recommended)
+| Agent | Install flag | Lands in | Invoke |
+| :--- | :--- | :--- | :--- |
+| Claude Code | default / `--all-agents` | `~/.claude/skills/context-guardian` | `/context-guardian` or `cg map` |
+| Antigravity / Gemini | default / `--all-agents` | `~/.gemini/config/skills/context-guardian` | `/context-guardian` or `cg map` |
+| Codex | `--codex` / `--all-agents` | `~/.codex/skills/context-guardian` | `cg map` (optional `extras/agents-snippet.md`) |
+| Cursor | `--cursor` / `--project --cursor` | `~/.cursor/skills/context-guardian` (or `.cursor/rules/context-guardian.mdc` with `--project`) | `cg map` or reference the rule |
+| Windsurf | `--windsurf` / `--project --windsurf` | `~/.codeium/windsurf/skills/context-guardian` (or `.windsurf/rules/context-guardian.md` with `--project`) | `cg map` or reference the rule |
+
+<details>
+<summary>Inspect the installers and preview changes</summary>
 
 **macOS / Linux:**
 ```bash
@@ -102,15 +92,7 @@ Get-Content install.ps1
 .\install.ps1
 ```
 
-### Supported agents
-
-| Agent | Install flag | Lands in | Invoke |
-| :--- | :--- | :--- | :--- |
-| Claude Code | default / `--all-agents` | `~/.claude/skills/context-guardian` | `/context-guardian` or `cg map` |
-| Antigravity / Gemini | default / `--all-agents` | `~/.gemini/config/skills/context-guardian` | `/context-guardian` or `cg map` |
-| Codex | `--codex` / `--all-agents` | `~/.codex/skills/context-guardian` | `cg map` (optional `extras/agents-snippet.md`) |
-| Cursor | `--cursor` / `--project --cursor` | `~/.cursor/skills/context-guardian` (or `.cursor/rules/context-guardian.mdc` with `--project`) | `cg map` or reference the rule |
-| Windsurf | `--windsurf` / `--project --windsurf` | `~/.codeium/windsurf/skills/context-guardian` (or `.windsurf/rules/context-guardian.md` with `--project`) | `cg map` or reference the rule |
+</details>
 
 <details>
 <summary>Multi-editor and per-project flags</summary>
@@ -156,10 +138,13 @@ git clone --depth 1 --branch v2.2.0 https://github.com/Mustafa8522d/context-guar
 
 </details>
 
-### Update and uninstall
+<details>
+<summary>Update or remove the agent skill</summary>
 
 - **Update:** Re-run the installer with the same flags, or run `git -C <install-dir> pull --ff-only`.
 - **Uninstall:** Delete the cloned skill directory (for example `~/.claude/skills/context-guardian`, `~/.gemini/config/skills/context-guardian`, `~/.codex/skills/context-guardian`, or `.agents/skills/context-guardian`). If you installed per-project rules or initialized a repo, also remove `.cursor/rules/context-guardian.mdc`, `.windsurf/rules/context-guardian.md`, `.ai/`, and the `.ai/` entry in `.git/info/exclude`. If you enabled the optional `PreToolUse` hook, remove it from `hooks.json` or `settings.json` (see [references/hooks_guide.md](references/hooks_guide.md)).
+
+</details>
 
 ## Usage
 
@@ -193,7 +178,8 @@ Focus splits identifiers such as `readSymbol` and `read_symbol`, ranks name, pat
 - The scanner respects nested `.gitignore` and `.cgignore` rules using the project's lightweight matcher. It skips linked entries, unrecognized extensions, non-UTF-8 or NUL-containing sources, and files over 512 KiB. Language parsing is best effort. No index is stored.
 - Exit codes are `0` for a result, `1` if nothing matched or fit, and `2` for invalid arguments. Raise the budget or use `cg read` for a long definition.
 
-### Chat triggers
+<details>
+<summary>Chat commands for agents</summary>
 
 | Trigger | Action |
 | :--- | :--- |
@@ -210,7 +196,10 @@ Focus splits identifiers such as `readSymbol` and `read_symbol`, ranks name, pat
 
 The agent can fill in a handoff from the conversation. `cg state` and `cg resume` are chat instructions only.
 
-### Individual Python scripts
+</details>
+
+<details>
+<summary>Run individual scripts without installing the CLI</summary>
 
 ```bash
 python scripts/read_symbol.py scripts/trim_log.py is_critical_line
@@ -218,10 +207,13 @@ python scripts/cg_doctor.py --path . --init
 python scripts/cg_doctor.py --path .
 python scripts/repo_map.py --path . --symbols
 python scripts/repo_map.py --path . --changed --symbols
-python scripts/trim_log.py --save-raw .ai/last_run.log -- pytest -vv
+python scripts/trim_log.py --save-raw .ai/last_run.log -- python -m unittest discover -s tests -v
 ```
 
-## Key files
+</details>
+
+<details>
+<summary>Project files and their roles</summary>
 
 | File | Role |
 | :--- | :--- |
@@ -236,6 +228,16 @@ python scripts/trim_log.py --save-raw .ai/last_run.log -- pytest -vv
 | [`scripts/cg_guard_hook.py`](scripts/cg_guard_hook.py) | Opt-in `PreToolUse` read guard for Antigravity and Claude Code |
 | [`references/hooks_guide.md`](references/hooks_guide.md) | Setup and disable instructions for the optional guard hook |
 | [`extras/`](extras/) | Rule templates for Cursor, Windsurf, `AGENTS.md`, and hook JSON configs |
+
+</details>
+
+## Measuring context size
+
+The demo shows how a repository map compares with the files on disk and how `cg read` isolates one function. Actual session usage depends on what the agent reads.
+
+![Terminal output: cg_doctor.py reporting recon savings, then read_symbol.py extracting is_critical_line from trim_log.py](assets/demo.svg)
+
+The [benchmark report](BENCHMARKS.md) covers 14 retrieval tasks, including three misses at a budget of 1,500 estimated tokens.
 
 ## Limitations
 

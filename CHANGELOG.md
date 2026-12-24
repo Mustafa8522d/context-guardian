@@ -4,6 +4,8 @@ All notable changes to `context-guardian` are documented here. Starting after `v
 
 ## Unreleased
 
+- Reorganized the README around a reproducible focus example, separate CLI and agent setup, and troubleshooting for empty results.
+
 ## v2.2.0
 
 - Added an installable `cg` command for `focus`, `map`, `diff`, `read`, `trim`, `init`, `status`, `stats` and `handoff`. Existing standalone scripts still work.
