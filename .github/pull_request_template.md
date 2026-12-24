@@ -16,7 +16,7 @@
 
 ## Authorship
 
-Select one (see [CONTRIBUTING.md](CONTRIBUTING.md)):
+Select one (see [CONTRIBUTING.md](https://github.com/Mustafa8522d/context-guardian/blob/main/CONTRIBUTING.md)):
 
 - [ ] Human-authored
 - [ ] Hybrid (human + coding agent)
